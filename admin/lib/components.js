@@ -9,6 +9,8 @@
 
 const { esc, rich, url, icon, slug, countTokens, pad2, lines, nest, GAP } = require('./markup');
 const { paletteColor, readRegistry } = require('./styles');
+const { BUILTIN_DEMOS, BROWSER_TASKS } = require('./schema');
+const { parseSpaceId, parseModelId, spaceHost } = require('./hf');
 
 const accentRich = s => rich(s, { emClass: 'serif-italic accent-mint' });
 const isExternal = href => /^https?:\/\//i.test(String(href || '').trim());
@@ -344,6 +346,9 @@ function projectVisual(p) {
     }
 }
 
+const fallbackKey = p => (BUILTIN_DEMOS.some(d => d.value === p.demoFallback) ? p.demoFallback : '');
+const kindOf = task => (BROWSER_TASKS.find(t => t.value === task) || {}).kind;
+
 function demoButton(p, num) {
     const label = esc(p.demoLabel || 'See live demo');
     const dataMeta = `data-demo-num="${num}" data-demo-title="${esc(p.shortTitle)}"`;
@@ -356,6 +361,22 @@ function demoButton(p, num) {
             return lines(`<button class="demo-pill" data-open-demo="${esc(slug(p.demoKey))}" ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
         case 'embed':
             return lines(`<button class="demo-pill" data-demo-url="${url(p.demoUrl)}" ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
+        case 'space': {
+            // Live Hugging Face Space: app.js loads live-demos.js, which embeds it
+            // (with a "waking up" state and the fallback if it's down).
+            const id = parseSpaceId(p.demoSpace);
+            if (!id) return '';
+            const attrs = `data-demo-space="${esc(id)}" data-demo-host="${url(spaceHost(id))}" data-demo-fallback="${esc(fallbackKey(p))}"`;
+            return lines(`<button class="demo-pill" ${attrs} ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
+        }
+        case 'model': {
+            // Model that runs in the visitor's browser (Transformers.js).
+            const id = parseModelId(p.demoModel);
+            if (!id) return '';
+            const sample = p.demoSample ? ` data-demo-sample="${kindOf(p.demoTask) === 'text' ? esc(p.demoSample) : url(p.demoSample)}"` : '';
+            const attrs = `data-demo-model="${esc(id)}" data-demo-task="${esc(p.demoTask)}" data-demo-dtype="${esc(p.demoDtype || 'q8')}"${sample} data-demo-fallback="${esc(fallbackKey(p))}"`;
+            return lines(`<button class="demo-pill" ${attrs} ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
+        }
         case 'link':
             // Same <button class="demo-pill"> as every other card; app.js opens the URL.
             return lines(`<button class="demo-pill" data-demo-link="${url(p.demoUrl)}" ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');

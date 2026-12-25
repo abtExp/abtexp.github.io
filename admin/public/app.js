@@ -363,6 +363,46 @@
             f.help ? h('span', { class: 'field-help', text: f.help }) : null);
     }
 
+    // ================================================================ live demos
+    const HF_ICON = { ok: 'fa-circle-check', warn: 'fa-triangle-exclamation', error: 'fa-circle-xmark', unknown: 'fa-circle-question' };
+    let hfSeq = 0;
+    /** Ask the server whether a Space / model will work for visitors. */
+    async function hfCheck(f, path, value, box) {
+        const seq = ++hfSeq;
+        box.dataset.seq = seq;
+        box.className = 'hf-check';
+        box.innerHTML = '';
+        if (!String(value || '').trim()) return;
+        box.append(h('span', { class: 'hf-busy', text: 'checking on Hugging Face…' }));
+        const item = getIn(state.content, path.slice(0, -1)) || {};
+        const q = f.check === 'space'
+            ? `/api/hf/space?id=${encodeURIComponent(value)}`
+            : `/api/hf/model?id=${encodeURIComponent(value)}&task=${encodeURIComponent(item.demoTask || '')}&dtype=${encodeURIComponent(item.demoDtype || 'q8')}`;
+        let r;
+        try { r = await api('GET', q); } catch (e) { r = { level: 'unknown', message: e.message }; }
+        if (box.dataset.seq !== String(seq)) return; // a newer check is running
+        box.className = 'hf-check ' + (r.level || 'unknown');
+        box.innerHTML = '';
+        box.append(h('i', { class: 'fa-solid ' + (HF_ICON[r.level] || HF_ICON.unknown) }),
+            h('span', { class: 'hf-msg', text: r.message || '' }),
+            r.page ? h('a', { href: r.page, target: '_blank', rel: 'noopener', text: 'open ↗' }) : null);
+    }
+
+    let afterPreviewLoad = null;
+    function runAction(action, path) {
+        if (action !== 'try-demo') return;
+        const index = path[2];
+        afterPreviewLoad = () => {
+            const doc = previewDoc();
+            const card = doc && doc.querySelectorAll('#portfolio .pastel-card')[index];
+            const pill = card && card.querySelector('.demo-pill');
+            if (!pill) { toast('This project has no demo button yet. Check the demo settings.', { kind: 'error' }); return; }
+            card.scrollIntoView({ block: 'center' });
+            setTimeout(() => pill.click(), 250);
+        };
+        refreshPreview(); // make sure the preview has the latest edits first
+    }
+
     function renderField(f, path, parent) {
         const value = f.key ? parent[f.key] : undefined;
         const onInput = v => { setIn(state.content, path, v); changed(path); };
@@ -379,6 +419,13 @@
                     if (f.type === 'url') input.classList.toggle('invalid', !!input.value && !/^(https?:\/\/|mailto:|\.\/|\/|#|tel:)/.test(input.value));
                     refreshSummary(path);
                 });
+                if (f.check) {
+                    const box = h('div', { class: 'hf-check' });
+                    const run = debounce(() => hfCheck(f, path, input.value, box), 500);
+                    input.addEventListener('input', run);
+                    hfCheck(f, path, input.value, box);
+                    return fieldShell(f, input, box);
+                }
                 return fieldShell(f, input);
             }
 
@@ -439,6 +486,12 @@
 
             case 'portrait':
                 return portraitField(f, path, value);
+
+            case 'action':
+                return h('div', { class: 'field field-action' },
+                    h('button', { type: 'button', class: 'btn btn-ghost', onclick: e => { e.preventDefault(); runAction(f.action, path); } },
+                        h('i', { class: 'fa-solid fa-play' }), h('span', { text: f.label })),
+                    h('span', { class: 'field-help', text: 'Opens it in the preview on the right, with your unsaved edits. Live demos use your internet connection.' }));
 
             case 'bool': {
                 const cb = h('input', { type: 'checkbox', checked: !!value });
@@ -699,7 +752,8 @@
                 frame.contentWindow.scrollTo(0, scrollY);
                 frame.contentWindow.addEventListener('keydown', onKey);
             } catch (e) { /* ignore */ }
-            if (pendingLocate) { pendingLocate = false; setTimeout(() => locateInPreview(false), 60); }
+            if (afterPreviewLoad) { const fn = afterPreviewLoad; afterPreviewLoad = null; setTimeout(fn, 400); }
+            else if (pendingLocate) { pendingLocate = false; setTimeout(() => locateInPreview(false), 60); }
         };
         frame.src = '/preview?t=' + Date.now();
     }
@@ -970,6 +1024,14 @@
         $('#review-count').textContent = d.changes.length;
         if (!d.hasCommittedContent && d.head) {
             box.append(h('div', { class: 'review-note-box' }, 'The last commit has no admin/content.json yet, so every item is listed as new.'));
+        }
+        if ((d.demoChecks || []).length) {
+            const bad = d.demoChecks.filter(c => c.level === 'error').length;
+            box.append(h('div', { class: 'demo-checks' },
+                h('div', { class: 'change-section mono', text: bad ? `Live demos · ${bad} won't work for visitors` : 'Live demos' }),
+                d.demoChecks.map(c => h('div', { class: 'demo-check ' + (c.level || 'unknown') },
+                    h('i', { class: 'fa-solid ' + (HF_ICON[c.level] || HF_ICON.unknown) }),
+                    h('div', {}, h('strong', { text: `${c.project} · ${c.kind}` }), h('span', { text: ' ' + (c.message || '') }))))));
         }
         if (!d.changes.length) {
             box.append(h('div', { class: 'review-empty' },

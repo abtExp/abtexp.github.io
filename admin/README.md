@@ -115,14 +115,51 @@ the portrait unchanged.
 
 ### Live demos for projects
 
-- **Built-in demo**: one of the six interactive demos that ship in `app.js` (modal).
-- **Embedded URL**: opens any page that allows iframes inside the existing demo
-  modal, such as a Hugging Face Space (`https://<user>-<space>.hf.space`), Gradio or
-  Streamlit. Use this to plug in real hosted models.
-- **External link**: the same "See live demo" button, but it opens a new tab. Use it
-  for sites that refuse iframes.
+Each project's **Demo** setting decides what its "See live demo" button does:
 
-All three use the existing `demo-pill` button, so cards look the same either way.
+- **Hugging Face Space:** your real app (Gradio, Streamlit or Docker) opens inside
+  the demo window. Enter it as `owner/name` or paste its `huggingface.co/spaces/…`
+  link.
+  - The editor checks it as you type: whether it exists, is public, and is running,
+    sleeping or broken.
+  - Gradio apps follow the site's light/dark theme.
+  - Free Spaces sleep when idle. Visitors then see a "waking up" message with a
+    clock, and the app appears as soon as it's running.
+- **Model running in the visitor's browser:** pick a task and a Hugging Face model
+  with ONNX weights (Transformers.js-compatible, e.g. from `Xenova/` or
+  `onnx-community/`). It downloads to the visitor's browser once, is cached, and
+  runs there, with no server and no cold start. The task decides the demo screen:
+  - *image* tasks (object detection, classification): example image, upload, drag
+    and drop, or live camera, with boxes drawn on the image;
+  - *audio* tasks (speech recognition, audio classification): record up to 15 s,
+    upload, or play the example;
+  - *text* tasks (generation, text-to-text, summarization, classification,
+    entities): an editable prompt with streamed output.
+
+  The editor checks that the model is public, has weights for the chosen
+  **Precision**, and how big the download is: a warning over 350 MB, an error over
+  1.5 GB. **Example input** runs automatically when the demo opens. For images and
+  audio, put the file in `docs/` (e.g. `docs/resources/demo/street.jpg`, entered as
+  `resources/demo/street.jpg`) so it loads from your own site.
+- **Built-in animation:** one of the six interactive demos that ship in `app.js`.
+- **Embedded URL:** any page that allows iframes, opened inside the demo window.
+- **External link:** the same button, but it opens a new tab. Use it for sites that
+  refuse to be framed.
+
+For Spaces and models, **If the live demo is unavailable** can offer one of the
+built-in animations ("show simulation") when the Space is paused or broken, or the
+model can't load. Otherwise visitors get a short message and a link.
+
+**Try this demo in the preview** opens the project's demo inside the editor's
+preview, with your unsaved edits. Before you commit, the review screen checks every
+live demo again and flags any that won't work for visitors.
+
+How it runs on the site: every option uses the same `demo-pill` button. Live demos
+load `docs/src/js/live-demos.js` only when someone opens one. It fetches
+Transformers.js from `cdn.jsdelivr.net` and models from `huggingface.co` only for
+in-browser models. The demo screens reuse the site's existing demo styles, so no
+CSS is added. The checks in the editor use Hugging Face's public API and send no
+token.
 
 ### Card visuals
 

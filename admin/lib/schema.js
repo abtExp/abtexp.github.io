@@ -23,6 +23,9 @@ const BUILTIN_DEMOS = [
 ];
 
 // Card visuals that exist as standalone ambient animations in the site.
+const { BROWSER_TASKS, DTYPES, parseSpaceId, parseModelId } = require('./hf');
+const LIVE_TYPES = ['space', 'model'];
+
 const VISUAL_PRESETS = BUILTIN_DEMOS.filter(d => ['crowd', 'diar', 'plate', 'vad'].includes(d.value));
 
 const SECTIONS = [
@@ -165,6 +168,7 @@ const SECTIONS = [
                     shortTitle: 'New Project', color: 'azure', size: 'half', domain: 'ml · python',
                     headline: 'What it does, with the *key result* highlighted.', body: 'One supporting sentence.',
                     tags: ['Python'], demoType: 'none', demoKey: 'crowd', demoUrl: '', demoLabel: 'See live demo',
+                    demoSpace: '', demoTask: 'object-detection', demoModel: '', demoDtype: 'q8', demoSample: '', demoFallback: 'none',
                     visualType: 'icons', visualPreset: 'crowd',
                     code: '# example\ndef run(x):\n    return model(x)', icons: ['fa-solid fa-database', 'fa-solid fa-gears', 'fa-solid fa-rocket']
                 },
@@ -179,14 +183,29 @@ const SECTIONS = [
                     { type: 'heading', label: 'Live demo' },
                     { key: 'demoType', label: 'Demo', type: 'select', options: [
                         { value: 'none', label: 'No demo' },
-                        { value: 'builtin', label: 'Built-in demo (modal)' },
-                        { value: 'embed', label: 'Embedded URL (inside the demo modal)' },
+                        { value: 'space', label: 'Hugging Face Space (your live app, in the demo window)' },
+                        { value: 'model', label: 'Model running in the visitor\'s browser' },
+                        { value: 'builtin', label: 'Built-in animation (demo window)' },
+                        { value: 'embed', label: 'Embedded URL (any site that allows iframes)' },
                         { value: 'link', label: 'External link (opens a new tab)' }
                     ] },
+                    { key: 'demoSpace', label: 'Space', type: 'text', check: 'space', placeholder: 'owner/space-name', when: { key: 'demoType', is: ['space'] },
+                        help: 'A public Gradio, Streamlit or Docker Space, as owner/name or its huggingface.co/spaces/… link. It opens inside the demo window, following the site\'s light/dark theme for Gradio apps.' },
+                    { key: 'demoTask', label: 'Task', type: 'select', options: BROWSER_TASKS.map(({ value, label }) => ({ value, label })), when: { key: 'demoType', is: ['model'] },
+                        help: 'Decides the demo screen: image tasks get upload / camera, audio tasks get record / upload, text tasks get a prompt.' },
+                    { key: 'demoModel', label: 'Model', type: 'text', check: 'model', placeholder: 'owner/model-name', when: { key: 'demoType', is: ['model'] },
+                        help: 'A public model with ONNX weights (Transformers.js-compatible). It downloads to the visitor\'s browser once and runs there: no server needed.' },
+                    { key: 'demoDtype', label: 'Precision', type: 'select', options: DTYPES, half: true, when: { key: 'demoType', is: ['model'] } },
+                    { key: 'demoSample', label: 'Example input', type: 'text', half: true, when: { key: 'demoType', is: ['model'] },
+                        placeholder: 'image / audio URL, or a prompt',
+                        help: 'Run automatically when the demo opens. Image/audio: a URL or a file in docs/ (e.g. resources/demo/street.jpg). Text: the starting prompt.' },
+                    { key: 'demoFallback', label: 'If the live demo is unavailable', type: 'select', when: { key: 'demoType', is: LIVE_TYPES },
+                        options: [{ value: 'none', label: 'Show a message and a link' }].concat(BUILTIN_DEMOS.map(d => ({ value: d.value, label: 'Offer the built-in animation: ' + d.label }))) },
                     { key: 'demoKey', label: 'Built-in demo', type: 'select', options: BUILTIN_DEMOS, when: { key: 'demoType', is: ['builtin'] } },
                     { key: 'demoUrl', label: 'Demo URL', type: 'url', when: { key: 'demoType', is: ['embed', 'link'] },
                         help: 'Embedding works for sites that allow iframes (e.g. Hugging Face Spaces *.hf.space, Gradio, Streamlit).' },
-                    { key: 'demoLabel', label: 'Button label', type: 'text', when: { key: 'demoType', is: ['builtin', 'embed', 'link'] } },
+                    { key: 'demoLabel', label: 'Button label', type: 'text', when: { key: 'demoType', is: ['builtin', 'embed', 'link', 'space', 'model'] } },
+                    { type: 'action', action: 'try-demo', label: 'Try this demo in the preview', when: { key: 'demoType', is: ['builtin', 'embed', 'link', 'space', 'model'] } },
                     { type: 'heading', label: 'Card visual' },
                     { key: 'visualType', label: 'Visual', type: 'select', help: 'Every option reuses an existing card visual, so new cards match the current ones.', options: [
                         { value: 'preset', label: 'Animated preset (crowd / diarization / plate / VAD)' },
@@ -373,6 +392,16 @@ function validate(content) {
         if ((p.demoType === 'embed' || p.demoType === 'link') && !/^https?:\/\//.test(p.demoUrl || '')) {
             problems.push({ level: 'error', msg: `Work: "${p.shortTitle}" needs an http(s) demo URL.` });
         }
+        if (p.demoType === 'space' && !parseSpaceId(p.demoSpace)) {
+            problems.push({ level: 'error', msg: `Work: "${p.shortTitle}" needs its Hugging Face Space as owner/name.` });
+        }
+        if (p.demoType === 'model') {
+            if (!parseModelId(p.demoModel)) problems.push({ level: 'error', msg: `Work: "${p.shortTitle}" needs its model as owner/name.` });
+            const kind = (BROWSER_TASKS.find(t => t.value === p.demoTask) || {}).kind;
+            if (kind !== 'text' && p.demoSample && !/^(https?:\/\/|\.?\/?[\w-]+\/)/.test(p.demoSample)) {
+                problems.push({ level: 'warn', msg: `Work: "${p.shortTitle}" example input should be an image/audio URL or a path in docs/.` });
+            }
+        }
     });
     if (halfRun % 2 === 1) problems.push({ level: 'warn', msg: 'Work: the last half-width project is alone in its row.' });
 
@@ -414,4 +443,4 @@ function checkFields(obj, fields, where, problems) {
     }
 }
 
-module.exports = { SECTIONS, BUILTIN_DEMOS, withRegistry, normalise, validate };
+module.exports = { SECTIONS, BUILTIN_DEMOS, BROWSER_TASKS, withRegistry, normalise, validate };

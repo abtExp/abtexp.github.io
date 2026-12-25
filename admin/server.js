@@ -27,6 +27,7 @@ const { withRegistry, normalise, validate } = require('./lib/schema');
 const { REGIONS } = require('./lib/components');
 const { buildHtml, buildPreview, writeSite, readContent, readTemplate, ROOT, SITE_DIR } = require('./lib/build');
 const portrait = require('./lib/portrait');
+const hf = require('./lib/hf');
 const { diffContent, commitMessage } = require('./lib/diff');
 
 const PORT = Number(process.env.PORT) || 4321;
@@ -188,6 +189,7 @@ const api = {
             headInfo(), headContent(), gitShow('HEAD:docs/index.html'), gitStatus()
         ]);
         const changes = diffContent(committedContent || {}, content);
+        const demoChecks = hf.checkDemos(content); // runs while git/diff work below
         // generated assets (portrait data + image) that will change with this commit
         const assets = [];
         try {
@@ -213,6 +215,7 @@ const api = {
             sourceDiff: sourceDiff.length > 600000 ? sourceDiff.slice(0, 600000) + '\n… (diff truncated)' : sourceDiff,
             htmlChanged: committed !== html,
             assets,
+            demoChecks: await demoChecks,
             otherFiles,
             git: status
         };
@@ -235,6 +238,10 @@ const api = {
 
 
     'GET /api/git': async () => gitStatus(),
+
+    // Live-demo checks (public Hugging Face API, no token).
+    'GET /api/hf/space': async q => hf.checkSpace(q.id),
+    'GET /api/hf/model': async q => hf.checkModel(q.id, q.task, q.dtype || 'q8'),
 
     'POST /api/publish': async body => {
         const message = String(body.message || '').trim() || 'Update portfolio content';
@@ -260,7 +267,7 @@ const api = {
 
 // ------------------------------------------------------------------ server
 const server = http.createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const { pathname, searchParams } = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
     // Defend against DNS-rebinding / cross-site requests to the local API.
     const hostOk = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '');
@@ -271,7 +278,7 @@ const server = http.createServer(async (req, res) => {
         if (!handler) return send(res, 404, { error: 'Unknown endpoint' });
         if (req.method !== 'GET' && req.headers['x-factory'] !== '1') return send(res, 403, { error: 'Missing X-Factory header' });
         try {
-            const body = req.method === 'GET' ? {} : await readBody(req);
+            const body = req.method === 'GET' ? Object.fromEntries(searchParams) : await readBody(req);
             send(res, 200, await handler(body));
         } catch (e) {
             send(res, 400, { error: e.message, problems: e.problems, log: e.log });

@@ -1220,8 +1220,35 @@
         setModalHeader(btn.dataset.demoNum, btn.dataset.demoTitle);
         showModal();
     }
+    // Live demo (Hugging Face Space or an in-browser model): its code loads on
+    // first use from live-demos.js, then reuses the modal and demo styles.
+    let livePromise = null, liveToken = 0;
+    function openLive(btn) {
+        if (!modal) return;
+        if (activeDemo && activeDemo.cleanup) activeDemo.cleanup();
+        activeDemo = null;
+        modalBody.innerHTML = '';
+        setModalHeader(btn.dataset.demoNum, btn.dataset.demoTitle);
+        showModal();
+        const token = ++liveToken;
+        const fallback = key => { if (Demos[key]) { if (activeDemo && activeDemo.cleanup) activeDemo.cleanup(); activeDemo = null; openModal(key, btn); } };
+        if (!livePromise) {
+            livePromise = import('./live-demos.js');
+            livePromise.catch(() => { livePromise = null; });
+        }
+        livePromise.then(live => {
+            if (token !== liveToken || !modal.classList.contains('open')) return;
+            activeDemo = btn.dataset.demoSpace
+                ? live.mountSpace(modalBody, btn.dataset, { fallback })
+                : live.mountModel(modalBody, btn.dataset, { fallback });
+        }).catch(err => {
+            console.error('Live demo code failed to load:', err);
+            if (btn.dataset.demoFallback) fallback(btn.dataset.demoFallback);
+        });
+    }
     function closeModal() {
         if (!modal || !modal.classList.contains('open')) return;
+        liveToken++; // a live demo still loading must not mount after close
         if (activeDemo && activeDemo.cleanup) activeDemo.cleanup();
         activeDemo = null;
         modal.classList.remove('open');
@@ -1237,6 +1264,9 @@
     });
     $$('[data-demo-url]').forEach(btn => {
         btn.addEventListener('click', () => openEmbed(btn));
+    });
+    $$('[data-demo-space], [data-demo-model]').forEach(btn => {
+        btn.addEventListener('click', () => openLive(btn));
     });
     // External demo: same pill button, opens the URL in a new tab.
     $$('[data-demo-link]').forEach(btn => {
