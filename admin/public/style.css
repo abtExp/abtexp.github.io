@@ -660,3 +660,40 @@ body.reviewing { overflow: hidden; }
     .preview { height: 80vh; }
     .topbar-actions .btn span { display: none; }
 }
+
+/* ---------------------------------------------------------------- portrait photo */
+.field-portrait { display: flex; flex-direction: column; gap: 8px; }
+.portrait-editor { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; border: 1px dashed transparent; border-radius: var(--radius); }
+.portrait-editor.drop { border-color: var(--mint); background: rgba(57, 252, 155, 0.05); }
+.portrait-canvas {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    background-color: #f5f4f0;
+    background-image: linear-gradient(45deg, #e6e4de 25%, transparent 25%, transparent 75%, #e6e4de 75%), linear-gradient(45deg, #e6e4de 25%, transparent 25%, transparent 75%, #e6e4de 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 8px 8px;
+    box-shadow: 0 0 0 1px var(--line-2);
+}
+.portrait-canvas img { display: block; width: 100%; height: auto; pointer-events: none; }
+.pbox { position: absolute; border: 2px solid var(--c); background: color-mix(in srgb, var(--c) 8%, transparent); cursor: move; }
+.pbox.dragging { background: color-mix(in srgb, var(--c) 18%, transparent); }
+.pbox-tag { position: absolute; left: -2px; top: -18px; font-size: 10px; line-height: 16px; padding: 0 5px; background: var(--c); color: #fff; border-radius: 3px 3px 0 0; white-space: nowrap; pointer-events: none; }
+.pbox-handle { position: absolute; width: 11px; height: 11px; background: #fff; border: 2px solid var(--c); border-radius: 2px; }
+.pbox-handle.tl { left: -6px; top: -6px; cursor: nwse-resize; }
+.pbox-handle.br { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.portrait-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.portrait-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.portrait-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
+.portrait-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border: 2px solid var(--c); margin-right: 5px; vertical-align: -1px; }
+.portrait-status { font-size: 12px; line-height: 1.5; color: var(--text-2); }
+.portrait-status:empty { display: none; }
+.portrait-status.busy::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border: 2px solid var(--mint); border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -1px; }
+.portrait-status.ok { color: var(--mint); }
+.portrait-status.warn { color: var(--amber); }
+.portrait-status.error { color: var(--coral); }
+.portrait-path { font-size: 11px; color: var(--dim); overflow-wrap: anywhere; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 1400px) { .portrait-editor { grid-template-columns: 1fr; } }

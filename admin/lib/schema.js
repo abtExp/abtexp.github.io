@@ -63,6 +63,29 @@ const SECTIONS = [
                     { key: 'url', label: 'URL', type: 'url' }
                 ]
             },
+            { type: 'heading', label: 'Animated portrait' },
+            {
+                key: 'portraitImage', label: 'Portrait photo', type: 'portrait', default: 'resources/images/cutout.png',
+                help: 'Upload any photo of yourself. The background is removed, and the detection boxes, k-means clusters and ML-terms portrait are regenerated from it.'
+            },
+            {
+                key: 'portraitBoxes', label: 'Detection boxes', itemLabel: 'detection box', type: 'list', fixed: true, summary: '{id} · {label}',
+                help: 'Shown in the object-detection scene. Drag the boxes on the photo above to move or resize them.',
+                default: [
+                    { id: 'hair', box: [326, 20, 674, 366], label: '5+ yrs shipping ML', conf: 0.97, side: 'left' },
+                    { id: 'glasses', box: [334, 372, 658, 486], label: 'Senior ML Engineer', conf: 0.99, side: 'right' },
+                    { id: 'face', box: [360, 250, 640, 706], label: 'Anubhav Tiwari', conf: 0.99, side: 'left' },
+                    { id: 'shirt', box: [36, 700, 966, 998], label: 'Bangalore · India', conf: 0.95, side: 'right' }
+                ],
+                fields: [
+                    { key: 'label', label: 'Label', type: 'text', required: true },
+                    { key: 'conf', label: 'Confidence', type: 'number', min: 0, max: 0.99, step: 0.01, half: true },
+                    { key: 'side', label: 'Label side', type: 'select', half: true, options: [
+                        { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }
+                    ] },
+                    { key: 'box', label: 'Position', type: 'box', hidden: true }
+                ]
+            },
             {
                 key: 'clusterLabels', label: 'Portrait cluster labels', type: 'list', fixed: true, summary: '{text}',
                 help: 'The five labels that appear over the k-means scene of the animated portrait.',
@@ -315,7 +338,7 @@ function normaliseFields(obj, fields) {
     for (const f of fields) {
         if (!f.key) continue;
         if (f.type === 'list') {
-            if (!Array.isArray(obj[f.key])) obj[f.key] = [];
+            if (!Array.isArray(obj[f.key])) obj[f.key] = f.default ? JSON.parse(JSON.stringify(f.default)) : [];
             obj[f.key] = obj[f.key].map(item => {
                 const merged = Object.assign({}, f.newItem || {}, item);
                 normaliseFields(merged, f.fields);
@@ -325,8 +348,10 @@ function normaliseFields(obj, fields) {
             if (!Array.isArray(obj[f.key])) obj[f.key] = obj[f.key] ? String(obj[f.key]).split('\n') : [];
         } else if (f.type === 'bool') {
             obj[f.key] = !!obj[f.key];
-        } else if (obj[f.key] == null) {
-            obj[f.key] = '';
+        } else if (f.type === 'number') {
+            obj[f.key] = obj[f.key] === '' || obj[f.key] == null || isNaN(+obj[f.key]) ? (f.min || 0) : +obj[f.key];
+        } else if (obj[f.key] == null || (f.default && obj[f.key] === '')) {
+            obj[f.key] = f.default || '';
         }
     }
 }
@@ -350,6 +375,20 @@ function validate(content) {
         }
     });
     if (halfRun % 2 === 1) problems.push({ level: 'warn', msg: 'Work: the last half-width project is alone in its row.' });
+
+    const hero = content.hero || {};
+    if (!/^resources\/images\/[\w.-]+\.png$/.test(hero.portraitImage || '')) {
+        problems.push({ level: 'error', msg: 'Hero: the portrait must be a PNG in docs/resources/images/ (upload a photo to replace it).' });
+    }
+    const boxes = hero.portraitBoxes || [];
+    if (boxes.length !== 4) problems.push({ level: 'error', msg: 'Hero: the portrait needs exactly 4 detection boxes.' });
+    boxes.forEach((b, i) => {
+        const r = b.box;
+        if (!Array.isArray(r) || r.length !== 4 || r.some(n => typeof n !== 'number' || n < 0 || n > 1000) || r[2] <= r[0] || r[3] <= r[1]) {
+            problems.push({ level: 'error', msg: `Hero › Detection box #${i + 1} has an invalid position.` });
+        }
+        if (!(b.conf >= 0 && b.conf <= 1)) problems.push({ level: 'error', msg: `Hero › Detection box #${i + 1}: confidence must be between 0 and 1.` });
+    });
     return problems;
 }
 

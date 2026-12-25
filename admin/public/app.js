@@ -33,8 +33,11 @@
         'skills.rows': '#skills .mc-chips',
         'skills.domains': '#skills .mc-pill',
         'hero.socials': '#home .social-pill',
-        'hero.clusterLabels': '#home .skill-label'
+        'hero.clusterLabels': '#home .skill-label',
+        'hero.portraitBoxes': '#portrait-stage'
     };
+    // Lists whose items all live in one element on the page.
+    const SINGLE_TARGET = ['#contact-terminal', '#portrait-stage'];
     const SECTION_ANCHOR_FALLBACK = { site: null, ticker: '#data-ticker' };
 
     const SWATCH = { mint: '#39fc9b', coral: '#ff6b4a', violet: '#7d6bff', amber: '#ffb347', azure: '#4dabf7', teal: '#2dd4bf' };
@@ -210,6 +213,7 @@
         let row = null;
         for (const f of fields) {
             if (f.when && !f.when.is.includes(obj[f.when.key])) continue;
+            if (f.hidden) continue;
             const el = renderField(f, f.key ? basePath.concat(f.key) : basePath, obj);
             if (!el) continue;
             if (f.key) el.dataset.field = f.key;
@@ -247,6 +251,116 @@
         const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 420) + 'px'; };
         requestAnimationFrame(fit);
         ta.addEventListener('input', fit);
+    }
+
+    // ================================================================ portrait photo
+    // Upload any photo: the background is removed in this tab, the four
+    // detection boxes are guessed (and draggable), and the build regenerates
+    // the clustering points and calligram from the new cutout.
+    let portraitNote = null; // { text, kind } shown under the widget across re-renders
+
+    function portraitField(f, path, value) {
+        const hero = state.content.hero;
+        const saved = JSON.parse(state.savedJSON).hero || {};
+        if (value === saved.portraitImage && portraitNote && portraitNote.kind !== 'error') portraitNote = null; // discarded
+        const stage = h('div', { class: 'portrait-canvas' });
+        const img = h('img', { alt: 'Current portrait cutout', draggable: 'false', src: '/draft/' + value });
+        stage.append(img);
+        const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/heic', hidden: true });
+        const status = h('div', { class: 'portrait-status' + (portraitNote ? ' ' + portraitNote.kind : '') }, portraitNote ? portraitNote.text : '');
+        const setStatus = (text, kind = 'busy') => { status.className = 'portrait-status ' + kind; status.textContent = text; };
+        const pick = h('button', { type: 'button', class: 'btn btn-primary', onclick: e => { e.preventDefault(); file.click(); } },
+            h('i', { class: 'fa-solid fa-image' }), h('span', { text: 'Replace photo…' }));
+        const undo = value !== saved.portraitImage ? h('button', { type: 'button', class: 'btn btn-ghost', onclick: e => {
+            e.preventDefault();
+            hero.portraitImage = saved.portraitImage;
+            hero.portraitBoxes = clone(saved.portraitBoxes);
+            portraitNote = null;
+            changed(path, { rerender: true });
+        } }, h('i', { class: 'fa-solid fa-rotate-left' }), h('span', { text: 'Keep the current photo' })) : null;
+
+        // detection boxes, positioned on the 0..1000 grid
+        (hero.portraitBoxes || []).forEach((b, i) => {
+            const col = PortraitTools.BOX_COLORS[b.id] || '#39fc9b';
+            const el = h('div', { class: 'pbox', style: `--c:${col}`, title: `${b.id}: drag to move, drag the corner to resize` },
+                h('span', { class: 'pbox-tag mono', text: b.id }),
+                h('i', { class: 'pbox-handle tl', 'data-h': 'tl' }), h('i', { class: 'pbox-handle br', 'data-h': 'br' }));
+            const place = () => {
+                const [x0, y0, x1, y1] = b.box;
+                Object.assign(el.style, { left: x0 / 10 + '%', top: y0 / 10 + '%', width: (x1 - x0) / 10 + '%', height: (y1 - y0) / 10 + '%' });
+            };
+            place();
+            el.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                el.setPointerCapture(e.pointerId);
+                const mode = e.target.dataset.h || 'move';
+                const r = stage.getBoundingClientRect();
+                const start = b.box.slice(), sx = e.clientX, sy = e.clientY;
+                el.classList.add('dragging');
+                const move = ev => {
+                    const dx = Math.round((ev.clientX - sx) / r.width * 1000), dy = Math.round((ev.clientY - sy) / r.height * 1000);
+                    let [x0, y0, x1, y1] = start;
+                    if (mode === 'move') {
+                        const ddx = Math.max(-x0, Math.min(1000 - x1, dx)), ddy = Math.max(-y0, Math.min(1000 - y1, dy));
+                        x0 += ddx; x1 += ddx; y0 += ddy; y1 += ddy;
+                    } else if (mode === 'tl') {
+                        x0 = Math.max(0, Math.min(x1 - 30, x0 + dx)); y0 = Math.max(0, Math.min(y1 - 30, y0 + dy));
+                    } else {
+                        x1 = Math.min(1000, Math.max(x0 + 30, x1 + dx)); y1 = Math.min(1000, Math.max(y0 + 30, y1 + dy));
+                    }
+                    b.box = [x0, y0, x1, y1];
+                    place();
+                };
+                const up = () => {
+                    el.removeEventListener('pointermove', move);
+                    el.classList.remove('dragging');
+                    if (b.box.join() !== start.join()) changed(['hero', 'portraitBoxes', i, 'box']);
+                };
+                el.addEventListener('pointermove', move);
+                el.addEventListener('pointerup', up, { once: true });
+                el.addEventListener('pointercancel', up, { once: true });
+            });
+            stage.append(el);
+        });
+
+        async function usePhoto(f) {
+            if (!f) return;
+            if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|heic)$/i.test(f.name)) { setStatus('That file is not an image.', 'error'); return; }
+            pick.disabled = true;
+            try {
+                const r = await PortraitTools.processPhoto(f, t => setStatus(t));
+                setStatus('Uploading the cutout…');
+                const res = await api('POST', '/api/portrait', { png: r.png });
+                hero.portraitImage = res.path;
+                (hero.portraitBoxes || []).forEach(b => { if (r.boxes[b.id]) b.box = r.boxes[b.id]; });
+                portraitNote = {
+                    kind: r.note ? 'warn' : 'ok',
+                    text: `New portrait ready (${r.method}, ${res.width}×${res.height}). Points, clusters and the ML-terms portrait are regenerated from it. ` +
+                        (r.note || 'Drag the boxes if one is off, then check the preview.')
+                };
+                changed(path, { rerender: true });
+                toast('New portrait in the preview. Nothing is saved until you save or commit.', { kind: 'ok', ms: 4500 });
+            } catch (e) {
+                console.error(e);
+                setStatus('Could not use this photo: ' + e.message, 'error');
+            } finally { pick.disabled = false; }
+        }
+        file.addEventListener('change', () => usePhoto(file.files[0]));
+        const wrap = h('div', { class: 'portrait-editor' },
+            stage,
+            h('div', { class: 'portrait-side' },
+                h('div', { class: 'portrait-actions' }, pick, undo, file),
+                h('span', { class: 'field-help', text: 'or drop a photo onto the portrait. A clear, front-facing head-and-shoulders photo works best.' }),
+                h('div', { class: 'portrait-legend mono' }, Object.entries(PortraitTools.BOX_COLORS).map(([k, c]) => h('span', { style: `--c:${c}`, text: k }))),
+                status,
+                h('code', { class: 'portrait-path', text: 'docs/' + value })));
+        ['dragenter', 'dragover'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); wrap.classList.add('drop'); }));
+        ['dragleave', 'drop'].forEach(ev => wrap.addEventListener(ev, e => { e.preventDefault(); wrap.classList.remove('drop'); }));
+        wrap.addEventListener('drop', e => usePhoto(e.dataTransfer.files[0]));
+        return h('div', { class: 'field field-portrait' },
+            h('span', { class: 'field-label', text: f.label }),
+            wrap,
+            f.help ? h('span', { class: 'field-help', text: f.help }) : null);
     }
 
     function renderField(f, path, parent) {
@@ -316,6 +430,15 @@
                 input.addEventListener('input', () => { prev.firstChild.className = input.value || 'fa-solid fa-circle'; onInput(input.value.trim()); });
                 return fieldShell(f, h('div', { class: 'icon-input' }, prev, input));
             }
+
+            case 'number': {
+                const input = h('input', { class: 'input mono', type: 'number', value: value, min: f.min, max: f.max, step: f.step || 'any' });
+                input.addEventListener('input', () => { onInput(input.value === '' ? '' : +input.value); refreshSummary(path); });
+                return fieldShell(f, input);
+            }
+
+            case 'portrait':
+                return portraitField(f, path, value);
 
             case 'bool': {
                 const cb = h('input', { type: 'checkbox', checked: !!value });
@@ -605,7 +728,7 @@
             const sel = PREVIEW_TARGETS[f.section + '.' + f.list];
             if (sel) {
                 const nodes = doc.querySelectorAll(sel);
-                el = sel.startsWith('#contact-terminal') ? nodes[0] : nodes[f.index];
+                el = SINGLE_TARGET.some(t => sel.startsWith(t)) ? nodes[0] : nodes[f.index];
             }
         }
         if (!el) {
@@ -772,12 +895,13 @@
 
     function findTarget(doc, change, side) {
         if (!doc) return null;
+        if (change.target) return doc.querySelector(change.target);
         const idx = side === 'before' ? change.oldIndex : change.newIndex;
         if (change.list && idx != null) {
             const sel = PREVIEW_TARGETS[change.section + '.' + change.list];
             if (sel) {
                 const nodes = doc.querySelectorAll(sel);
-                return sel.startsWith('#contact-terminal') ? nodes[0] : nodes[idx] || null;
+                return SINGLE_TARGET.some(t => sel.startsWith(t)) ? nodes[0] : nodes[idx] || null;
             }
         }
         const section = state.schema.find(s => s.key === change.section);
@@ -893,9 +1017,10 @@
             box.append(h('div', {}, h('span', { class: 'dim', text: 'branch ' }), h('code', { text: g.branch }),
                 g.hasUpstream ? h('span', { class: 'dim', text: ` · ${g.ahead} ahead · ${g.behind} behind` }) : h('span', { class: 'warn-text', text: ' · not pushed yet' })));
             if (g.behind) box.append(h('div', { class: 'warn-text', text: `The remote has ${g.behind} commit(s) you don't have. Pull before pushing.` }));
+            if (d.assets && d.assets.length) box.append(h('div', { class: 'dim', text: 'Also updates: ' + d.assets.join(', ') }));
             if (d.otherFiles.length) box.append(h('div', { class: 'warn-text', text: 'Also changed in docs/ and will be committed: ' + d.otherFiles.map(f => f.slice(3)).join(', ') }));
         }
-        const pending = d.changes.length || d.htmlChanged || isDirty() || (g.changes || []).length;
+        const pending = d.changes.length || d.htmlChanged || (d.assets || []).length || isDirty() || (g.changes || []).length;
         $('#commit-only-btn').disabled = !g.available || !pending;
         $('#commit-push-btn').disabled = !g.available || (!pending && !g.ahead);
         $('#commit-push-btn span').textContent = pending ? 'Commit & push' : 'Push';

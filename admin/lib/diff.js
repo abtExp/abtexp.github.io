@@ -82,7 +82,7 @@ function listChanges(section, f, oldList, newList) {
     if (f.fixed) {
         newList.forEach((item, i) => {
             const details = fieldChanges(f.fields, oldList[i] || {}, item);
-            if (details.length) out.push({ ...base, kind: 'edited', title: `${f.label} #${i + 1}`, details, oldIndex: i, newIndex: i });
+            if (details.length) out.push({ ...base, kind: 'edited', title: `Edited ${f.itemLabel || noun} “${summary(f.summary, item)}”`, details, oldIndex: i, newIndex: i });
         });
         return out;
     }
@@ -114,7 +114,15 @@ function diffContent(beforeRaw, afterRaw) {
     const changes = [];
     for (const section of SECTIONS) {
         const b = before[section.key] || {}, a = after[section.key] || {};
-        const scalar = fieldChanges(section.fields, b, a);
+        const portraitField = section.fields.find(x => x.type === 'portrait');
+        if (portraitField && !same(b[portraitField.key], a[portraitField.key])) {
+            changes.push({
+                section: section.key, sectionLabel: section.label, kind: 'edited', target: '#portrait-stage',
+                title: 'New portrait photo (all animation effects regenerated)',
+                details: [{ field: portraitField.label, before: fmt(b[portraitField.key]), after: fmt(a[portraitField.key]) }]
+            });
+        }
+        const scalar = fieldChanges(section.fields.filter(x => x.type !== 'portrait'), b, a);
         if (scalar.length) {
             changes.push({ section: section.key, sectionLabel: section.label, kind: 'edited', title: `Edited ${section.label} text`, details: scalar });
         }

@@ -9,7 +9,8 @@
      /              admin UI            (admin/public)
      /site/...      the site as saved on disk   (docs/, read-only)
      /draft/        the WHOLE site with your unsaved edits, exactly as it
-                    will look when published (nothing injected)
+                    will look when published (nothing injected); includes a
+                    new portrait photo and its regenerated portrait-data.js
      /head/         the whole site as of the last git commit
      /preview       editing preview (loader skipped, used by the editor pane)
      /api/...       JSON API used by the admin UI
@@ -25,6 +26,7 @@ const { execFile } = require('child_process');
 const { withRegistry, normalise, validate } = require('./lib/schema');
 const { REGIONS } = require('./lib/components');
 const { buildHtml, buildPreview, writeSite, readContent, readTemplate, ROOT, SITE_DIR } = require('./lib/build');
+const portrait = require('./lib/portrait');
 const { diffContent, commitMessage } = require('./lib/diff');
 
 const PORT = Number(process.env.PORT) || 4321;
@@ -186,6 +188,19 @@ const api = {
             headInfo(), headContent(), gitShow('HEAD:docs/index.html'), gitStatus()
         ]);
         const changes = diffContent(committedContent || {}, content);
+        // generated assets (portrait data + image) that will change with this commit
+        const assets = [];
+        try {
+            const out = portrait.portraitJs(content);
+            const committedData = await gitShow('HEAD:docs/src/js/portrait-data.js');
+            if (!committedData || committedData.toString('utf8') !== out.js) {
+                assets.push(out.regenerated ? 'docs/src/js/portrait-data.js (regenerated from the new photo)' : 'docs/src/js/portrait-data.js (box labels / positions)');
+            }
+            const rel = 'docs/' + content.hero.portraitImage;
+            if (!(await gitShow('HEAD:' + rel))) assets.push(rel + ' (new image)');
+        } catch (e) {
+            problems.push({ level: 'error', msg: e.message });
+        }
         const committed = committedHtml ? committedHtml.toString('utf8') : '';
         const sourceDiff = committed === html ? '' : await textDiff(committed, html);
         // other files in docs/ that differ from the last commit (e.g. hand edits to app.js)
@@ -197,9 +212,18 @@ const api = {
             suggestedMessage: commitMessage(changes),
             sourceDiff: sourceDiff.length > 600000 ? sourceDiff.slice(0, 600000) + '\n… (diff truncated)' : sourceDiff,
             htmlChanged: committed !== html,
+            assets,
             otherFiles,
             git: status
         };
+    },
+
+    // A cut-out portrait PNG from the admin: staged in admin/.uploads until you save.
+    'POST /api/portrait': async body => {
+        const b64 = String(body.png || '').replace(/^data:image\/png;base64,/, '');
+        if (!b64) throw new Error('No image received.');
+        const staged = portrait.stageUpload(Buffer.from(b64, 'base64'));
+        return { ok: true, ...staged };
     },
 
     'POST /api/save': async body => {
@@ -271,6 +295,14 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/draft/' || pathname === '/draft/index.html') {
         try { return send(res, 200, draftHtml(), MIME['.html']); }
         catch (e) { return send(res, 500, `<pre>${e.message}</pre>`, MIME['.html']); }
+    }
+    if (pathname === '/draft/src/js/portrait-data.js') {
+        try { return send(res, 200, portrait.portraitJs(draftContent || readContent()).js, MIME['.js']); }
+        catch (e) { return serveStatic(res, SITE_DIR, 'src/js/portrait-data.js'); }
+    }
+    if (pathname.startsWith('/draft/' + portrait.IMAGE_DIR)) {
+        const file = portrait.resolveImage(decodeURIComponent(pathname.slice('/draft/'.length)));
+        if (file) return fs.readFile(file, (err, buf) => (err ? send(res, 404, 'Not found', 'text/plain') : send(res, 200, buf, 'image/png')));
     }
     if (pathname.startsWith('/draft/')) return serveStatic(res, SITE_DIR, pathname.slice('/draft/'.length));
 

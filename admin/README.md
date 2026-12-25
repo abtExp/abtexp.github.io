@@ -28,7 +28,8 @@ npm start              # or: node admin/server.js   (from the repo root)
 # → http://localhost:4321      (PORT=5000 npm start for another port)
 ```
 
-Requires Node 18+. There is nothing to `npm install`.
+Requires Node 18+. There is nothing to `npm install`. (Replacing the portrait photo
+downloads a segmentation model in the browser the first time; see below.)
 
 ## Workflow
 
@@ -62,6 +63,41 @@ Requires Node 18+. There is nothing to `npm install`.
      a feature branch, merge it into the Pages branch as usual.
 
 No server? Edit `admin/content.json` by hand and run `npm run build`.
+
+## Changing the hero portrait
+
+**Hero → Animated portrait → Replace photo…** (or drop a photo onto it). Any photo
+works: JPEG, PNG or WebP, ideally a clear, front-facing head-and-shoulders shot.
+
+1. **Background removal and part detection run in your browser.** They use
+   MediaPipe's multiclass selfie segmenter, which finds your hair, face, clothes
+   and glasses. The library and model download on first use (about 20 MB, then
+   cached) from `cdn.jsdelivr.net` and `storage.googleapis.com`. Your photo never
+   leaves your machine. A PNG that already has a transparent background keeps its
+   own cutout.
+2. The cutout is cropped to you and saved as
+   `docs/resources/images/portrait-<hash>.png`. It's staged in `admin/.uploads/`
+   until you save.
+3. **The four detection boxes** (hair, glasses, face, shirt) are placed
+   automatically. Drag a box to move it, or drag its corners to resize it. The box
+   labels and confidences are edited under **Detection boxes**.
+4. **The build regenerates every effect** from the cutout, in
+   `docs/src/js/portrait-data.js`:
+   - the detection scene's image,
+   - about 3,900 colour-sampled points,
+   - the 5 k-means colour clusters, with centroids placed where your cluster labels
+     already sit,
+   - the text portrait (drawn by the site from the image at runtime).
+
+   The site's CSS and JS don't change.
+5. Preview it like any other edit: in the editor, or full-site in **Preview &
+   publish**, Before vs After. The commit includes the new image and the
+   regenerated data. Saving a newer photo removes the previous generated image.
+
+Offline, the model can't load. A photo on a plain backdrop still works with a
+simple background remover (the boxes are then estimated from your outline). If
+your outline can't be separated from the background, the admin says so and leaves
+the portrait unchanged.
 
 ## What's editable
 

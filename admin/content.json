@@ -56,6 +56,57 @@
       {
         "text": "mlops"
       }
+    ],
+    "portraitImage": "resources/images/cutout.png",
+    "portraitBoxes": [
+      {
+        "id": "hair",
+        "box": [
+          326,
+          20,
+          674,
+          366
+        ],
+        "label": "5+ yrs shipping ML",
+        "conf": 0.97,
+        "side": "left"
+      },
+      {
+        "id": "glasses",
+        "box": [
+          334,
+          372,
+          658,
+          486
+        ],
+        "label": "Senior ML Engineer",
+        "conf": 0.99,
+        "side": "right"
+      },
+      {
+        "id": "face",
+        "box": [
+          360,
+          250,
+          640,
+          706
+        ],
+        "label": "Anubhav Tiwari",
+        "conf": 0.99,
+        "side": "left"
+      },
+      {
+        "id": "shirt",
+        "box": [
+          36,
+          700,
+          966,
+          998
+        ],
+        "label": "Bangalore · India",
+        "conf": 0.95,
+        "side": "right"
+      }
     ]
   },
   "about": {

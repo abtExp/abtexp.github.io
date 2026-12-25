@@ -19,6 +19,7 @@ const { REGIONS } = require('./components');
 const { indentBlock } = require('./markup');
 const { normalise, validate } = require('./schema');
 const { checkMarkup } = require('./styles');
+const { portraitJs, writePortrait } = require('./portrait');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SITE_DIR = path.join(ROOT, 'docs');
@@ -89,6 +90,7 @@ function writeSite(rawContent, opts = {}) {
     }
     const before = readTemplate();
     const after = buildHtml(before, content);
+    portraitJs(content); // throws early if the portrait image is missing or unreadable
     if (opts.dryRun) return { changed: before !== after, problems, html: after };
 
     // Hand edits inside @factory regions would be overwritten: detect them by
@@ -107,17 +109,18 @@ function writeSite(rawContent, opts = {}) {
 
     fs.writeFileSync(CONTENT, JSON.stringify(content, null, 2) + '\n');
     if (before !== after) fs.writeFileSync(INDEX, after);
-    return { changed: before !== after, problems };
+    const assets = writePortrait(content);
+    return { changed: before !== after || assets.length > 0, problems, assets };
 }
 
 /**
- * Page used by the admin's live preview: same build, but served from
- * /site/ with the loader skipped and scroll reveals forced visible.
+ * Page used by the admin's live preview: same build, assets served from
+ * /draft/ (so an unsaved portrait shows), loader skipped, reveals forced visible.
  */
 function buildPreview(rawContent) {
     const html = buildHtml(readTemplate(), rawContent);
     const inject = [
-        '<base href="/site/">',
+        '<base href="/draft/">',
         '<style id="factory-preview">',
         '  .loader{display:none!important}',
         '  #container{opacity:1!important;transform:none!important}',
