@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>component.factory · portfolio admin</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1411'/%3E%3Cg fill='%2339fc9b'%3E%3Crect x='24' y='24' width='22' height='22' rx='5'/%3E%3Crect x='54' y='24' width='22' height='22' rx='5' opacity='.55'/%3E%3Crect x='24' y='54' width='22' height='22' rx='5' opacity='.55'/%3E%3Crect x='54' y='54' width='22' height='22' rx='5'/%3E%3C/g%3E%3C/svg%3E">
+    <script src="https://kit.fontawesome.com/25c4625338.js" crossorigin="anonymous"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark"><i></i><i></i><i></i><i></i></span>
+            <span class="brand-name mono">component<b>.factory</b></span>
+            <span class="brand-sub">portfolio admin · localhost</span>
+        </div>
+
+        <div class="topbar-status">
+            <span class="status-pill" id="status-pill"><span class="dot"></span><span id="status-text">loading…</span></span>
+            <button class="problems-btn" id="problems-btn" hidden></button>
+        </div>
+
+        <div class="topbar-actions">
+            <a class="btn btn-ghost" href="/site/" target="_blank" rel="noopener" title="Open the built site (docs/) in a new tab">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i><span>Built site</span>
+            </a>
+            <button class="btn btn-ghost" id="revert-btn" title="Discard unsaved edits" disabled>
+                <i class="fa-solid fa-rotate-left"></i><span>Discard</span>
+            </button>
+            <button class="btn btn-primary" id="save-btn" title="Write admin/content.json and docs/index.html (Ctrl/⌘+S)" disabled>
+                <i class="fa-solid fa-hammer"></i><span>Save &amp; build</span>
+            </button>
+            <button class="btn btn-publish" id="publish-btn" title="Commit and push docs/ so GitHub Pages updates">
+                <i class="fa-solid fa-code-branch"></i><span>Publish</span><span class="badge" id="publish-badge" hidden></span>
+            </button>
+        </div>
+    </header>
+
+    <div class="problems-panel" id="problems-panel" hidden></div>
+
+    <main class="workspace">
+        <!-- Section rail -->
+        <nav class="rail" id="rail" aria-label="Sections"></nav>
+
+        <!-- Detail filler -->
+        <section class="editor" id="editor" aria-live="polite">
+            <div class="editor-empty">Loading content…</div>
+        </section>
+
+        <!-- Live preview -->
+        <section class="preview">
+            <div class="preview-bar">
+                <div class="seg" id="device-seg" role="group" aria-label="Preview width">
+                    <button data-w="100%" class="active" title="Desktop"><i class="fa-solid fa-desktop"></i></button>
+                    <button data-w="820px" title="Tablet"><i class="fa-solid fa-tablet-screen-button"></i></button>
+                    <button data-w="390px" title="Mobile"><i class="fa-solid fa-mobile-screen"></i></button>
+                </div>
+                <span class="preview-label mono" id="preview-label">live preview · unsaved edits included</span>
+                <div class="preview-tools">
+                    <button class="icon-btn" id="theme-toggle" title="Toggle the site's light / dark theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
+                    <button class="icon-btn" id="reload-preview" title="Reload preview"><i class="fa-solid fa-rotate"></i></button>
+                    <a class="icon-btn" href="/preview" target="_blank" rel="noopener" title="Open preview in a new tab"><i class="fa-solid fa-up-right-from-square"></i></a>
+                </div>
+            </div>
+            <div class="preview-stage" id="preview-stage">
+                <iframe id="preview" title="Portfolio preview" src="about:blank"></iframe>
+                <div class="preview-busy" id="preview-busy"><span></span></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Publish drawer -->
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+    <aside class="drawer" id="drawer" aria-hidden="true">
+        <header class="drawer-head">
+            <h2><i class="fa-solid fa-code-branch"></i> Publish to GitHub Pages</h2>
+            <button class="icon-btn" id="drawer-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+        </header>
+        <div class="drawer-body">
+            <p class="drawer-lede">
+                Commits <code>docs/</code> and <code>admin/content.json</code> (nothing else), then pushes the current
+                branch. GitHub Pages rebuilds from <code>docs/</code> within a minute or two once the branch it serves is updated.
+            </p>
+            <div class="git-card" id="git-card"></div>
+            <label class="field">
+                <span class="field-label">Commit message</span>
+                <input type="text" id="commit-msg" class="input" placeholder="content: update portfolio">
+            </label>
+            <div class="drawer-actions">
+                <button class="btn btn-ghost" id="commit-only-btn"><i class="fa-solid fa-check"></i><span>Commit only</span></button>
+                <button class="btn btn-primary" id="commit-push-btn"><i class="fa-solid fa-cloud-arrow-up"></i><span>Commit &amp; push</span></button>
+            </div>
+            <pre class="git-log mono" id="git-log" hidden></pre>
+        </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <datalist id="icon-suggestions"></datalist>
+    <script src="/app.js"></script>
+</body>
+</html>

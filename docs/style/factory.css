@@ -1,0 +1,137 @@
+/* ========================================================================
+   FACTORY.CSS — styles for components produced by the admin builder.
+   Completes the 6-colour palette (mint, coral, violet, amber, azure, teal)
+   for every component, and styles the new generic pieces:
+   image visuals, repo button, embedded (iframe) live demos.
+   ======================================================================== */
+
+/* ---------- Experience timeline: azure + teal ---------- */
+.etl-iw-azure  { background: #d8ecff; color: #2a7fc5; }
+.etl-iw-teal   { background: #d0f4ec; color: #0c8170; }
+.dark-theme .etl-iw-azure { background: #1f2c3a; color: var(--azure); }
+.dark-theme .etl-iw-teal  { background: #1f3330; color: var(--teal); }
+
+.etl-azure .etl-role { color: #2a7fc5; }
+.etl-teal  .etl-role { color: #0c8170; }
+.dark-theme .etl-azure .etl-role { color: var(--azure); }
+.dark-theme .etl-teal  .etl-role { color: var(--teal); }
+
+.etl-back-azure { background: #d8ecff; border: 1px solid rgba(77,171,247,0.3); }
+.etl-back-teal  { background: #d0f4ec; border: 1px solid rgba(45,212,191,0.3); }
+.dark-theme .etl-back-azure { background: #1f2c3a; border-color: rgba(77,171,247,0.18); }
+.dark-theme .etl-back-teal  { background: #1f3330; border-color: rgba(45,212,191,0.18); }
+
+.etl-back-azure .etl-back-headline .serif-italic { color: #2a7fc5; }
+.etl-back-teal  .etl-back-headline .serif-italic { color: #0c8170; }
+.dark-theme .etl-back-azure .etl-back-headline .serif-italic { color: var(--azure); }
+.dark-theme .etl-back-teal  .etl-back-headline .serif-italic { color: var(--teal); }
+
+.etl-back-azure .etl-back-bullets li::before { background: #2a7fc5; }
+.etl-back-teal  .etl-back-bullets li::before { background: #0c8170; }
+.dark-theme .etl-back-azure .etl-back-bullets li::before { background: var(--azure); }
+.dark-theme .etl-back-teal  .etl-back-bullets li::before { background: var(--teal); }
+
+/* ---------- About cards: mint, azure, teal ---------- */
+.ac-mint  { background: #d8f8e7; --ac-text: #103021; --ac-accent: #1e8c50; --ac-meta: #2d6948; }
+.ac-azure { background: #d8ecff; --ac-text: #0f2a45; --ac-accent: #2a7fc5; --ac-meta: #1f5a8a; }
+.ac-teal  { background: #d0f4ec; --ac-text: #0d2e2a; --ac-accent: #0c8170; --ac-meta: #2a6a60; }
+.dark-theme .ac-mint  { background: #1f3328; --ac-text: #d8f8e7; --ac-accent: var(--mint);  --ac-meta: #8fcfae; }
+.dark-theme .ac-azure { background: #1f2c3a; --ac-text: #d8ecff; --ac-accent: var(--azure); --ac-meta: #8ab8d4; }
+.dark-theme .ac-teal  { background: #1f3330; --ac-text: #d0f4ec; --ac-accent: var(--teal);  --ac-meta: #7ad0c0; }
+
+/* ---------- Contact channels: amber, teal ---------- */
+.ch-amber { background: var(--amber-soft); color: #b8782a; }
+.ch-teal  { background: var(--teal-soft);  color: #0c8170; }
+.dark-theme .ch-amber { color: var(--amber); }
+.dark-theme .ch-teal  { color: var(--teal); }
+
+/* ---------- Model-card domain pills: violet, teal ---------- */
+.mcp-violet { color:#5947c9; background:rgba(230,224,255,0.7); border-color:rgba(125,107,255,0.4); }
+.mcp-violet .mcp-dot { background:#7d6bff; }
+.mcp-teal   { color:#0c8170; background:rgba(208,244,236,0.7); border-color:rgba(45,212,191,0.4); }
+.mcp-teal   .mcp-dot { background:#2dd4bf; }
+.dark-theme .mcp-violet { color:#a89aff;     background:rgba(40,37,61,0.6); }
+.dark-theme .mcp-teal   { color:var(--teal); background:rgba(31,51,48,0.6); }
+
+/* ---------- Icon pipeline: more than five steps ---------- */
+.ambient-step.a5 { animation-delay: 2.0s; }
+.ambient-step.a6 { animation-delay: 2.4s; }
+.ambient-step.a7 { animation-delay: 2.8s; }
+.ambient-mlops-flow { flex-wrap: wrap; justify-content: center; row-gap: 10px; }
+
+/* ---------- Image / screenshot visual ---------- */
+.pc-visual:has(.ambient-image) { padding: 0; }
+.ambient-image { width: 100%; height: 100%; min-height: 220px; display: flex; }
+.ambient-image img {
+    width: 100%;
+    height: 100%;
+    min-height: 220px;
+    object-fit: cover;
+    display: block;
+}
+
+/* ---------- Repo (source code) button ---------- */
+.repo-pill {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pc-text);
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    text-decoration: none;
+    transition: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.repo-pill:hover { transform: translateY(-2px); color: var(--pc-accent); }
+.dark-theme .repo-pill { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); }
+a.demo-pill { text-decoration: none; }
+
+/* ---------- Embedded live demo (iframe in the modal) ---------- */
+.modal-body .embed-stage {
+    position: relative;
+    padding: 0;
+    min-height: min(72vh, 720px);
+    overflow: hidden;
+}
+.embed-stage iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+    transition: opacity 0.4s;
+    background: transparent;
+}
+.embed-stage.loaded iframe { opacity: 1; }
+.embed-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85em;
+    opacity: 0.6;
+    animation: pulse-dot 1.6s infinite;
+}
+.embed-stage.loaded .embed-loading { display: none; }
+.embed-open {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 2;
+    font-size: 0.72em;
+    padding: 6px 12px;
+    border-radius: 100px;
+    background: rgba(15, 20, 17, 0.75);
+    color: #fff;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+}
+.embed-open:hover { background: rgba(15, 20, 17, 0.9); }
+
+@media (max-width: 576px) {
+    .modal-body .embed-stage { min-height: 70vh; }
+}
