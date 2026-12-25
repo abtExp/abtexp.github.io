@@ -7,13 +7,12 @@
    ======================================================================== */
 'use strict';
 
-const { esc, rich, url, oneOf, icon, slug, countTokens, pad2, lines, nest, GAP } = require('./markup');
-const { COLORS } = require('./schema');
+const { esc, rich, url, icon, slug, countTokens, pad2, lines, nest, GAP } = require('./markup');
+const { paletteColor, readRegistry } = require('./styles');
 
 const accentRich = s => rich(s, { emClass: 'serif-italic accent-mint' });
 const isExternal = href => /^https?:\/\//i.test(String(href || '').trim());
 const extAttrs = href => (isExternal(href) ? ' target="_blank" rel="noopener"' : '');
-const color = c => oneOf(c, COLORS);
 
 /** JSON that is safe to place inside a <script> element. */
 function scriptJson(value) {
@@ -154,7 +153,7 @@ const ABOUT_VIZ = {
 function aboutCard(card) {
     const viz = ABOUT_VIZ[card.viz];
     return lines(
-        `<div class="about-card ac-${color(card.color)} reveal-on-scroll">`,
+        `<div class="about-card ac-${paletteColor('about', card.color)} reveal-on-scroll">`,
         `    <div class="ac-icon"><i class="${icon(card.icon)}"></i></div>`,
         `    <h3>${esc(card.title)}</h3>`,
         `    <p>${esc(card.text)}</p>`,
@@ -185,7 +184,7 @@ function about(a) {
 // EXPERIENCE
 // =====================================================================
 function experienceNode(item, i) {
-    const c = color(item.color);
+    const c = paletteColor('experience', item.color);
     const side = i % 2 === 0 ? 'right' : 'left';
     const tenure = item.end ? `${esc(item.start)} — ${esc(item.end)}` : esc(item.start);
     const tags = item.tags || [];
@@ -321,7 +320,8 @@ function codeVisual(code) {
 }
 
 function iconsVisual(icons) {
-    const list = (icons || []).filter(Boolean).slice(0, 8);
+    // Only as many steps as style.css gives an animation delay (.ambient-step.a0…aN).
+    const list = (icons || []).filter(Boolean).slice(0, readRegistry().pipelineSteps);
     const steps = list.map((ic, i) => `<div class="ambient-step a${i}"><i class="${icon(ic)}"></i></div>`);
     return lines(
         '<div class="ambient ambient-mlops">',
@@ -334,19 +334,13 @@ function iconsVisual(icons) {
 
 function projectVisual(p) {
     switch (p.visualType) {
-        case 'preset':
-            if (p.visualPreset === 'codegen') return codeVisual(PRESET_CODE);
-            if (p.visualPreset === 'mlops') return iconsVisual(PRESET_ICONS);
-            return VISUAL_PRESETS[p.visualPreset] || '';
-        case 'image':
-            return p.image ? lines(
-                '<div class="ambient ambient-image">',
-                `    <img src="${url(p.image)}" alt="${esc(p.imageAlt)}" loading="lazy">`,
-                '</div>'
-            ) : '';
         case 'code': return codeVisual(p.code);
         case 'icons': return iconsVisual(p.icons);
-        default: return '';
+        case 'preset':
+        default:
+            if (p.visualPreset === 'codegen') return codeVisual(PRESET_CODE);
+            if (p.visualPreset === 'mlops') return iconsVisual(PRESET_ICONS);
+            return VISUAL_PRESETS[p.visualPreset] || VISUAL_PRESETS.crowd;
     }
 }
 
@@ -363,7 +357,8 @@ function demoButton(p, num) {
         case 'embed':
             return lines(`<button class="demo-pill" data-demo-url="${url(p.demoUrl)}" ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
         case 'link':
-            return lines(`<a class="demo-pill" href="${url(p.demoUrl)}" target="_blank" rel="noopener">`, inner, '    <i class="fa-solid fa-arrow-up-right-from-square"></i>', '</a>');
+            // Same <button class="demo-pill"> as every other card; app.js opens the URL.
+            return lines(`<button class="demo-pill" data-demo-link="${url(p.demoUrl)}" ${dataMeta}>`, inner, '    <i class="fa-solid fa-arrow-right"></i>', '</button>');
         default:
             return '';
     }
@@ -376,7 +371,7 @@ function projectCard(p, i) {
     const tags = p.tags || [];
     return lines(
         `<!-- ${num} — ${esc(p.shortTitle)}${full ? ' (full width)' : ''} -->`,
-        `<article class="pastel-card pc-${color(p.color)}${full ? ' pc-full' : ''} reveal-on-scroll">`,
+        `<article class="pastel-card pc-${paletteColor('project', p.color)}${full ? ' pc-full' : ''} reveal-on-scroll">`,
         '    <div class="pc-text">',
         '        <div class="pc-meta mono">',
         `            <span class="pc-num">${num}</span>`,
@@ -389,7 +384,6 @@ function projectCard(p, i) {
         p.body ? `        <p class="pc-body">${esc(p.body)}</p>` : '',
         '        <div class="pc-actions">',
         nest(demoButton(p, num), 3),
-        p.repoUrl ? `            <a class="repo-pill" href="${url(p.repoUrl)}" target="_blank" rel="noopener" aria-label="Source code for ${esc(p.shortTitle)}"><i class="fa-brands fa-github"></i></a>` : '',
         tags.length ? lines(
             '            <div class="pc-tags">',
             nest(lines(tags.map(t => `<span class="pc-tag">${esc(t)}</span>`)), 4),
@@ -397,7 +391,7 @@ function projectCard(p, i) {
         ) : '',
         '        </div>',
         '    </div>',
-        visual ? lines('    <div class="pc-visual">', nest(visual, 2), '    </div>') : '',
+        lines('    <div class="pc-visual">', nest(visual, 2), '    </div>'),
         '</article>'
     );
 }
@@ -422,10 +416,8 @@ function portfolio(pf) {
 // =====================================================================
 // SKILLS
 // =====================================================================
-// Existing pill classes are kept for the original four colours.
-const PILL_CLASS = { mint: 'mcp-cv', amber: 'mcp-audio', coral: 'mcp-nlp', azure: 'mcp-mlops', violet: 'mcp-violet', teal: 'mcp-teal' };
-
 function skills(s) {
+    const { pillClass } = readRegistry();
     const chips = row => lines(
         (row.core || []).map(c => `<span class="mc-chip core">${esc(c)}</span>`),
         (row.other || []).map(c => `<span class="mc-chip">${esc(c)}</span>`)
@@ -447,7 +439,7 @@ function skills(s) {
         '        <div class="mc-row">',
         '            <span class="mc-key mono">domains</span>',
         '            <span class="mc-val">',
-        nest(lines((s.domains || []).map(d => `<span class="mc-pill ${PILL_CLASS[color(d.color)]}"><span class="mcp-dot"></span>${esc(d.label)}</span>`)), 4),
+        nest(lines((s.domains || []).map(d => `<span class="mc-pill ${pillClass[paletteColor('pill', d.color)]}"><span class="mcp-dot"></span>${esc(d.label)}</span>`)), 4),
         '            </span>',
         '        </div>',
         GAP,
@@ -481,7 +473,7 @@ function skills(s) {
 function channel(ch) {
     return lines(
         `<a href="${url(ch.url)}"${extAttrs(ch.url)} class="channel reveal-on-scroll">`,
-        `    <div class="ch-icon ch-${color(ch.color)}"><i class="${icon(ch.icon)}"></i></div>`,
+        `    <div class="ch-icon ch-${paletteColor('channel', ch.color)}"><i class="${icon(ch.icon)}"></i></div>`,
         '    <div class="ch-text">',
         `        <div class="ch-label mono dim">${esc(ch.label)}</div>`,
         `        <div class="ch-val">${esc(ch.value)}</div>`,

@@ -1197,6 +1197,8 @@
         }, 450);
     }
     // Embedded demo: any URL that allows framing (HF Spaces, Gradio, Streamlit...).
+    // Uses the existing modal + .demo-stage styling only; the iframe is sized with
+    // HTML attributes to the same height as the tallest built-in demo stage.
     function openEmbed(btn) {
         if (!modal) return;
         const src = btn.dataset.demoUrl;
@@ -1205,22 +1207,15 @@
         activeDemo = null;
         modalBody.innerHTML = '';
         const stage = document.createElement('div');
-        stage.className = 'demo-stage embed-stage';
-        const loading = document.createElement('div');
-        loading.className = 'embed-loading mono';
-        loading.textContent = 'loading model…';
+        stage.className = 'demo-stage';
         const frame = document.createElement('iframe');
         frame.src = src;
         frame.title = btn.dataset.demoTitle || 'Live demo';
+        frame.width = '100%';
+        frame.height = window.matchMedia('(max-width: 576px)').matches ? '360' : '460';
+        frame.setAttribute('frameborder', '0');
         frame.allow = 'accelerometer; autoplay; camera; clipboard-write; encrypted-media; microphone; fullscreen';
-        frame.addEventListener('load', () => stage.classList.add('loaded'));
-        const open = document.createElement('a');
-        open.className = 'embed-open mono';
-        open.href = src;
-        open.target = '_blank';
-        open.rel = 'noopener';
-        open.innerHTML = 'open in new tab <i class="fa-solid fa-arrow-up-right-from-square"></i>';
-        stage.append(loading, frame, open);
+        stage.appendChild(frame);
         modalBody.appendChild(stage);
         setModalHeader(btn.dataset.demoNum, btn.dataset.demoTitle);
         showModal();
@@ -1242,6 +1237,13 @@
     });
     $$('[data-demo-url]').forEach(btn => {
         btn.addEventListener('click', () => openEmbed(btn));
+    });
+    // External demo: same pill button, opens the URL in a new tab.
+    $$('[data-demo-link]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const href = btn.dataset.demoLink;
+            if (/^https?:[/][/]/i.test(href || '')) window.open(href, '_blank', 'noopener');
+        });
     });
     // Wire up close buttons
     $$('[data-modal-close]').forEach(el => {

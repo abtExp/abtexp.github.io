@@ -7,8 +7,11 @@
    ======================================================================== */
 'use strict';
 
-const COLORS = ['mint', 'coral', 'violet', 'amber', 'azure', 'teal'];
-const colorOptions = COLORS.map(c => ({ value: c, label: c }));
+const { readRegistry } = require('./styles');
+
+// Colour options are NOT listed here: each colour field names the component
+// type whose variants it may use (`palette`), and the options are read from
+// docs/style/style.css at runtime (see withRegistry / styles.js).
 
 const BUILTIN_DEMOS = [
     { value: 'crowd',   label: 'Crowd density (canvas)' },
@@ -18,6 +21,9 @@ const BUILTIN_DEMOS = [
     { value: 'vad',     label: 'Voice activity (canvas)' },
     { value: 'mlops',   label: 'MLOps pipeline (flow)' }
 ];
+
+// Card visuals that exist as standalone ambient animations in the site.
+const VISUAL_PRESETS = BUILTIN_DEMOS.filter(d => ['crowd', 'diar', 'plate', 'vad'].includes(d.value));
 
 const SECTIONS = [
     // ------------------------------------------------------------------ SITE
@@ -74,12 +80,12 @@ const SECTIONS = [
             { key: 'body', label: 'Body', type: 'textarea', rows: 5 },
             {
                 key: 'cards', label: 'Domain cards', type: 'list', summary: '{title}', max: 6,
-                newItem: { color: 'teal', icon: 'fa-solid fa-cube', title: 'New domain', text: 'Describe the domain.', viz: 'none' },
+                newItem: { color: 'coral', icon: 'fa-solid fa-cube', title: 'New domain', text: 'Describe the domain.', viz: 'bbox' },
                 fields: [
                     { key: 'title', label: 'Title', type: 'text' },
                     { key: 'text', label: 'Text', type: 'textarea', rows: 3 },
                     { key: 'icon', label: 'Icon', type: 'icon' },
-                    { key: 'color', label: 'Colour', type: 'color', options: colorOptions },
+                    { key: 'color', label: 'Colour', type: 'color', palette: 'about' },
                     { key: 'viz', label: 'Mini visual', type: 'select', options: [
                         { value: 'bbox', label: 'Bounding boxes' },
                         { value: 'wave', label: 'Animated wave' },
@@ -111,7 +117,7 @@ const SECTIONS = [
                     { key: 'start', label: 'Start', type: 'text', half: true },
                     { key: 'end', label: 'End', type: 'text', half: true, placeholder: 'Present' },
                     { key: 'icon', label: 'Icon', type: 'icon', half: true },
-                    { key: 'color', label: 'Colour', type: 'color', options: colorOptions, half: true },
+                    { key: 'color', label: 'Colour', type: 'color', palette: 'experience', half: true },
                     { key: 'badge', label: 'Badge text', type: 'text', half: true, placeholder: 'current / origin / (empty)' },
                     { key: 'badgeTone', label: 'Badge tone', type: 'select', half: true, options: [{ value: 'mint', label: 'mint' }, { value: 'amber', label: 'amber' }] },
                     { key: 'active', label: 'Pulsing dot (current role)', type: 'bool' },
@@ -136,42 +142,37 @@ const SECTIONS = [
                     shortTitle: 'New Project', color: 'azure', size: 'half', domain: 'ml · python',
                     headline: 'What it does, with the *key result* highlighted.', body: 'One supporting sentence.',
                     tags: ['Python'], demoType: 'none', demoKey: 'crowd', demoUrl: '', demoLabel: 'See live demo',
-                    repoUrl: '', visualType: 'icons', visualPreset: 'crowd', image: '', imageAlt: '',
+                    visualType: 'icons', visualPreset: 'crowd',
                     code: '# example\ndef run(x):\n    return model(x)', icons: ['fa-solid fa-database', 'fa-solid fa-gears', 'fa-solid fa-rocket']
                 },
                 fields: [
                     { key: 'shortTitle', label: 'Short title', type: 'text', required: true, help: 'Used for the demo window title and in this list.' },
-                    { key: 'color', label: 'Colour', type: 'color', options: colorOptions, half: true },
+                    { key: 'color', label: 'Colour', type: 'color', palette: 'project', half: true },
                     { key: 'size', label: 'Width', type: 'select', half: true, options: [{ value: 'half', label: 'Half width' }, { value: 'full', label: 'Full width (hero)' }] },
                     { key: 'domain', label: 'Domain line', type: 'text', placeholder: 'computer vision · pytorch' },
                     { key: 'headline', label: 'Headline', type: 'rich', rows: 2 },
                     { key: 'body', label: 'Body', type: 'textarea', rows: 2 },
                     { key: 'tags', label: 'Tags', type: 'tags' },
-                    { key: 'repoUrl', label: 'Source code URL', type: 'url', help: 'Optional — adds a GitHub button.' },
                     { type: 'heading', label: 'Live demo' },
                     { key: 'demoType', label: 'Demo', type: 'select', options: [
                         { value: 'none', label: 'No demo' },
                         { value: 'builtin', label: 'Built-in demo (modal)' },
-                        { value: 'embed', label: 'Embedded URL (iframe in modal)' },
-                        { value: 'link', label: 'External link (new tab)' }
+                        { value: 'embed', label: 'Embedded URL (inside the demo modal)' },
+                        { value: 'link', label: 'External link (opens a new tab)' }
                     ] },
                     { key: 'demoKey', label: 'Built-in demo', type: 'select', options: BUILTIN_DEMOS, when: { key: 'demoType', is: ['builtin'] } },
                     { key: 'demoUrl', label: 'Demo URL', type: 'url', when: { key: 'demoType', is: ['embed', 'link'] },
                         help: 'Embedding works for sites that allow iframes (e.g. Hugging Face Spaces *.hf.space, Gradio, Streamlit).' },
                     { key: 'demoLabel', label: 'Button label', type: 'text', when: { key: 'demoType', is: ['builtin', 'embed', 'link'] } },
                     { type: 'heading', label: 'Card visual' },
-                    { key: 'visualType', label: 'Visual', type: 'select', options: [
-                        { value: 'preset', label: 'Built-in animated preset' },
-                        { value: 'image', label: 'Image / screenshot / GIF' },
-                        { value: 'code', label: 'Code snippet' },
-                        { value: 'icons', label: 'Icon pipeline' },
-                        { value: 'none', label: 'None' }
+                    { key: 'visualType', label: 'Visual', type: 'select', help: 'Every option reuses an existing card visual, so new cards match the current ones.', options: [
+                        { value: 'preset', label: 'Animated preset (crowd / diarization / plate / VAD)' },
+                        { value: 'code', label: 'Code snippet (same style as P.04)' },
+                        { value: 'icons', label: 'Icon pipeline (same style as P.06)' }
                     ] },
-                    { key: 'visualPreset', label: 'Preset', type: 'select', options: BUILTIN_DEMOS, when: { key: 'visualType', is: ['preset'] } },
-                    { key: 'image', label: 'Image', type: 'image', when: { key: 'visualType', is: ['image'] } },
-                    { key: 'imageAlt', label: 'Image alt text', type: 'text', when: { key: 'visualType', is: ['image'] } },
+                    { key: 'visualPreset', label: 'Preset', type: 'select', options: VISUAL_PRESETS, when: { key: 'visualType', is: ['preset'] } },
                     { key: 'code', label: 'Code', type: 'code', rows: 6, when: { key: 'visualType', is: ['code'] }, help: 'Python-ish highlighting is applied automatically.' },
-                    { key: 'icons', label: 'Pipeline icons', type: 'tags', icons: true, max: 8, when: { key: 'visualType', is: ['icons'] }, help: 'Font Awesome classes, in order.' }
+                    { key: 'icons', label: 'Pipeline icons', type: 'tags', icons: true, maxFrom: 'pipelineSteps', when: { key: 'visualType', is: ['icons'] }, help: 'Font Awesome classes, in order. Limited to the number of animated steps the stylesheet defines.' }
                 ]
             }
         ]
@@ -187,10 +188,10 @@ const SECTIONS = [
             { key: 'version', label: 'Card tag', type: 'text', half: true },
             {
                 key: 'domains', label: 'Domain pills', type: 'list', summary: '{label}',
-                newItem: { label: 'new domain', color: 'violet' },
+                newItem: { label: 'new domain', color: 'mint' },
                 fields: [
                     { key: 'label', label: 'Label', type: 'text', half: true },
-                    { key: 'color', label: 'Colour', type: 'color', options: colorOptions, half: true }
+                    { key: 'color', label: 'Colour', type: 'color', palette: 'pill', half: true }
                 ]
             },
             {
@@ -227,13 +228,13 @@ const SECTIONS = [
             { type: 'heading', label: 'Channels' },
             {
                 key: 'channels', label: 'Channels', type: 'list', summary: '{label} · {value}',
-                newItem: { label: 'new channel', value: 'example.com', url: 'https://', icon: 'fa-solid fa-link', color: 'teal' },
+                newItem: { label: 'new channel', value: 'example.com', url: 'https://', icon: 'fa-solid fa-link', color: 'mint' },
                 fields: [
                     { key: 'label', label: 'Label', type: 'text', half: true },
                     { key: 'value', label: 'Display value', type: 'text', half: true },
                     { key: 'url', label: 'URL', type: 'url' },
                     { key: 'icon', label: 'Icon', type: 'icon', half: true },
-                    { key: 'color', label: 'Colour', type: 'color', options: colorOptions, half: true }
+                    { key: 'color', label: 'Colour', type: 'color', palette: 'channel', half: true }
                 ]
             }
         ]
@@ -267,6 +268,38 @@ const SECTIONS = [
 ];
 
 // ---------------------------------------------------------------- helpers
+
+/** Walk every field (including list item fields). */
+function eachField(fields, fn) {
+    for (const f of fields) {
+        fn(f);
+        if (f.fields) eachField(f.fields, fn);
+    }
+}
+
+/**
+ * The schema as the admin sees it: colour options and limits filled in from
+ * the site's stylesheet, so only existing variants can be chosen.
+ */
+function withRegistry() {
+    const reg = readRegistry();
+    const sections = JSON.parse(JSON.stringify(SECTIONS));
+    for (const s of sections) {
+        eachField(s.fields, f => {
+            if (f.type === 'color') f.options = (reg.palettes[f.palette] || []).map(c => ({ value: c, label: c }));
+            if (f.maxFrom) f.max = reg[f.maxFrom];
+            if (f.type === 'list' && f.newItem) {
+                // defaults must be a variant this component type supports
+                for (const sub of f.fields) {
+                    if (sub.type === 'color' && !(reg.palettes[sub.palette] || []).includes(f.newItem[sub.key])) {
+                        f.newItem[sub.key] = (reg.palettes[sub.palette] || [])[0];
+                    }
+                }
+            }
+        });
+    }
+    return sections;
+}
 
 /** Fill missing keys of list items from the schema's newItem defaults. */
 function normalise(content) {
@@ -323,8 +356,18 @@ function validate(content) {
 function checkFields(obj, fields, where, problems) {
     for (const f of fields) {
         if (!f.key) continue;
-        if (f.required && !String(obj[f.key] || '').trim()) {
+        if (f.when && !f.when.is.includes(obj[f.when.key])) continue; // hidden: not used by the build
+        if (f.required &&!String(obj[f.key] || '').trim()) {
             problems.push({ level: 'error', msg: `${where}: "${f.label}" is required.` });
+        }
+        if (f.type === 'color' && obj[f.key] && !(readRegistry().palettes[f.palette] || []).includes(obj[f.key])) {
+            problems.push({ level: 'error', msg: `${where}: colour "${obj[f.key]}" has no ${f.palette} style in style.css.` });
+        }
+        if (f.type === 'select' && obj[f.key] && !f.options.some(o => o.value === obj[f.key])) {
+            problems.push({ level: 'error', msg: `${where}: "${obj[f.key]}" is not a valid ${f.label.toLowerCase()}.` });
+        }
+        if (f.maxFrom && Array.isArray(obj[f.key]) && obj[f.key].length > readRegistry()[f.maxFrom]) {
+            problems.push({ level: 'error', msg: `${where}: at most ${readRegistry()[f.maxFrom]} ${f.label.toLowerCase()} (the stylesheet animates that many).` });
         }
         if (f.type === 'list' && Array.isArray(obj[f.key])) {
             obj[f.key].forEach((item, i) => checkFields(item, f.fields, `${where} › ${f.label} #${i + 1}`, problems));
@@ -332,4 +375,4 @@ function checkFields(obj, fields, where, problems) {
     }
 }
 
-module.exports = { SECTIONS, COLORS, BUILTIN_DEMOS, normalise, validate };
+module.exports = { SECTIONS, BUILTIN_DEMOS, withRegistry, normalise, validate };

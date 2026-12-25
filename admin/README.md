@@ -14,6 +14,7 @@ admin/
 ├── lib/
 │   ├── schema.js      field definitions → drives the form, defaults, validation
 │   ├── components.js  the component factory: content → HTML, one renderer per region
+│   ├── styles.js      reads docs/style/style.css: allowed variants + the style guard
 │   ├── build.js       injects rendered regions into docs/index.html (also a CLI)
 │   └── markup.js      escaping, *highlight* syntax, indentation helpers
 └── public/            the admin UI (vanilla JS)
@@ -51,7 +52,7 @@ No server? Edit `admin/content.json` by hand and run `npm run build`.
 | Hero | name, role, tagline, location/status, CTA + resume, social links, portrait cluster labels |
 | About | headline, body, domain cards (colour, icon, mini visual) |
 | Experience | roles: company, role, dates, icon, colour, badge, pulsing dot, tags, back-of-card headline + highlights. Cards alternate right/left automatically. |
-| Work / Projects | project cards: colour, half/full width, domain line, headline, tags, **live demo**, **card visual**, repo link. P.01… numbering is automatic. |
+| Work / Projects | project cards: colour, half/full width, domain line, headline, tags, **live demo**, **card visual**. P.01… numbering is automatic. |
 | Skills | model-card domain pills, skill rows (core/other), status line |
 | Contact | terminal `contact.json` lines, channel links |
 | Ticker | the top ML-log strip |
@@ -60,16 +61,41 @@ No server? Edit `admin/content.json` by hand and run `npm run build`.
 ### Live demos for projects
 
 - **Built-in demo**: one of the six interactive demos that ship in `app.js` (modal).
-- **Embedded URL**: opens any page that allows iframes in the demo modal, such as a
-  Hugging Face Space (`https://<user>-<space>.hf.space`), Gradio or Streamlit. Use
-  this to plug in real hosted models.
-- **External link**: opens the demo in a new tab, for sites that refuse iframes.
+- **Embedded URL**: opens any page that allows iframes inside the existing demo
+  modal, such as a Hugging Face Space (`https://<user>-<space>.hf.space`), Gradio or
+  Streamlit. Use this to plug in real hosted models.
+- **External link**: the same "See live demo" button, but it opens a new tab. Use it
+  for sites that refuse iframes.
+
+All three use the existing `demo-pill` button, so cards look the same either way.
 
 ### Card visuals
 
-Built-in animated presets (crowd, diarization, plate, VAD), an **uploaded
-image/GIF** (saved to `docs/resources/images/uploads/`), a **code snippet** with
-automatic highlighting, or an **icon pipeline**.
+Only visuals the site already has: the animated presets (crowd, diarization,
+plate, VAD), a **code snippet** in the P.04 style (highlighting is automatic), or an
+**icon pipeline** in the P.06 style (up to 5 steps, the number the stylesheet animates).
+
+## Style rules: the builder never changes the look
+
+- **No CSS of its own.** The builder never writes to `docs/style/`, and generated
+  markup never contains `<style>`, stylesheet links or inline `style=""`.
+- **New components copy their type.** A new role, project, card, channel or pill uses
+  exactly the markup and classes of the existing ones.
+- **Only existing variants.** Colour choices are read from `style.css` per component
+  type. A colour only appears when all the classes it needs are defined there:
+
+  | Component | Colours available today | Needs |
+  |---|---|---|
+  | Experience card | mint, coral, violet, amber | `.etl-<c>`, `.etl-iw-<c>`, `.etl-back-<c>` |
+  | About card | coral, violet, amber | `.ac-<c>` |
+  | Project card | mint, coral, violet, amber, azure, teal | `.pc-<c>` |
+  | Contact channel | mint, coral, violet, azure | `.ch-<c>` |
+  | Skill pill | mint, coral, amber, azure | `.mcp-cv / -nlp / -audio / -mlops` |
+
+  If you add a variant to `style.css` yourself, it appears in the admin automatically.
+- **Style guard.** Every build checks each class in the generated markup against
+  `style.css`. A build that would need an undefined class or an inline style fails
+  and writes nothing, and `--force` doesn't bypass this check.
 
 ### Text syntax
 
@@ -102,11 +128,15 @@ to `admin/.backups/` (git-ignored) and warns you.
 2. Write a renderer in `lib/components.js` and register a region in `REGIONS`.
 3. Put an empty `<!-- @factory:name -->` / `<!-- /@factory:name -->` pair where it
    belongs in `docs/index.html`.
-4. Add any new CSS to `docs/style/factory.css`.
+4. Reuse classes from `docs/style/style.css`. The style guard rejects any class
+   that isn't defined there. If the component really needs a new look, add it to
+   `style.css` yourself first.
 
 ## Safety
 
 - The server listens on `127.0.0.1` only. It rejects foreign `Host` headers and API
   writes without its own `X-Factory` header, so other websites can't drive it.
 - All text is HTML-escaped, and `javascript:` URLs are dropped.
+- The admin preview adds a temporary green outline around the component you're
+  editing. That exists only in the preview page and is never written to `docs/`.
 - Publishing only ever stages `docs/` and `admin/content.json`.

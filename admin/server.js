@@ -18,14 +18,13 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const { SECTIONS, normalise, validate } = require('./lib/schema');
+const { withRegistry, normalise, validate } = require('./lib/schema');
 const { REGIONS } = require('./lib/components');
 const { buildPreview, writeSite, readContent, ROOT, SITE_DIR } = require('./lib/build');
 
 const PORT = Number(process.env.PORT) || 4321;
 const HOST = '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const UPLOAD_DIR = path.join(SITE_DIR, 'resources', 'images', 'uploads');
 const MAX_BODY = 12 * 1024 * 1024;
 
 const MIME = {
@@ -106,7 +105,7 @@ async function gitStatus() {
 // ------------------------------------------------------------------ API
 const api = {
     'GET /api/state': async () => ({
-        schema: SECTIONS,
+        schema: withRegistry(),
         regions: Object.fromEntries(Object.entries(REGIONS).map(([k, v]) => [k, v.section])),
         content: readContent(),
         git: await gitStatus()
@@ -114,8 +113,14 @@ const api = {
 
     'POST /api/preview': async body => {
         const content = normalise(body.content);
-        previewHtml = buildPreview(content);
-        return { ok: true, problems: validate(content) };
+        const problems = validate(content);
+        try {
+            previewHtml = buildPreview(content);
+        } catch (e) {
+            // Style-guard failures: keep showing the last good preview.
+            return { ok: false, problems: problems.concat(e.problems || [{ level: 'error', msg: e.message }]) };
+        }
+        return { ok: true, problems };
     },
 
     'POST /api/save': async body => {
@@ -124,18 +129,6 @@ const api = {
         return { ok: true, changed: result.changed, problems: result.problems, git: await gitStatus() };
     },
 
-    'POST /api/upload': async body => {
-        const m = /^data:(image\/(png|jpe?g|gif|webp|svg\+xml));base64,(.+)$/.exec(body.data || '');
-        if (!m) throw new Error('Only PNG, JPEG, GIF, WEBP or SVG images can be uploaded.');
-        const ext = { png: 'png', jpeg: 'jpg', jpg: 'jpg', gif: 'gif', webp: 'webp', 'svg+xml': 'svg' }[m[2]];
-        const base = String(body.name || 'image').replace(/\.[^.]+$/, '').toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'image';
-        fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-        let name = `${base}.${ext}`;
-        for (let i = 2; fs.existsSync(path.join(UPLOAD_DIR, name)); i++) name = `${base}-${i}.${ext}`;
-        fs.writeFileSync(path.join(UPLOAD_DIR, name), Buffer.from(m[3], 'base64'));
-        return { path: `./resources/images/uploads/${name}` };
-    },
 
     'GET /api/git': async () => gitStatus(),
 

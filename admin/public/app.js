@@ -109,8 +109,6 @@
         return s.replace(/^[·:\s]+|[·:\s]+$/g, '') || 'Untitled';
     }
 
-    const siteAsset = p => (/^\.\//.test(p || '') ? '/site/' + p.slice(2) : p);
-
     // ================================================================ dirty / status
     const isDirty = () => JSON.stringify(state.content) !== state.savedJSON;
 
@@ -340,9 +338,6 @@
             case 'tags':
                 return fieldShell(f, tagInput(f, path, value || []));
 
-            case 'image':
-                return fieldShell(f, imageInput(f, path, value));
-
             case 'list':
                 return listEditor(f, path, value || []);
 
@@ -399,34 +394,6 @@
         return wrap;
     }
 
-    // ---------------------------------------------------------------- image
-    function imageInput(f, path, value) {
-        const thumb = h('div', { class: 'img-thumb' });
-        const drawThumb = v => {
-            thumb.innerHTML = '';
-            thumb.append(v ? h('img', { src: siteAsset(v), alt: '' }) : h('span', { class: 'mono', text: 'no image' }));
-        };
-        const text = h('input', { class: 'input mono', type: 'text', value: value || '', placeholder: './resources/images/… or https://…', spellcheck: 'false' });
-        text.addEventListener('input', () => { setIn(state.content, path, text.value.trim()); drawThumb(text.value.trim()); changed(path); });
-        const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml', hidden: true });
-        file.addEventListener('change', async () => {
-            const fl = file.files[0];
-            if (!fl) return;
-            if (fl.size > 8 * 1024 * 1024) { toast('Image is larger than 8 MB', { kind: 'error' }); return; }
-            const data = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result); rd.readAsDataURL(fl); });
-            try {
-                const res = await api('POST', '/api/upload', { name: fl.name, data });
-                text.value = res.path;
-                setIn(state.content, path, res.path);
-                drawThumb(res.path);
-                changed(path);
-                toast('Uploaded to docs/' + res.path.slice(2));
-            } catch (e) { toast(e.message, { kind: 'error' }); }
-        });
-        const pick = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: e => { e.preventDefault(); file.click(); } }, h('i', { class: 'fa-solid fa-upload' }), 'Upload');
-        drawThumb(value);
-        return h('div', { class: 'img-input' }, thumb, h('div', { class: 'img-controls' }, text, h('div', {}, pick, file)));
-    }
 
     // ---------------------------------------------------------------- lists
     function refreshSummary(path) {
