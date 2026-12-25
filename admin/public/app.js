@@ -631,7 +631,7 @@
 
     // ================================================================ save / revert
     async function save() {
-        if (!isDirty()) return;
+        if (!isDirty()) return true;
         updateStatus('building…', 'busy');
         $('#save-btn').disabled = true;
         try {
@@ -642,7 +642,8 @@
             renderProblems();
             updatePublishBadge();
             updateStatus();
-            toast(res.changed ? 'Built — docs/index.html updated. Publish to push it live.' : 'Saved — no markup changes.', { kind: 'ok' });
+            toast('Saved to disk (not committed). Use “Preview & publish” to see the whole site and commit.', { kind: 'ok', ms: 4500 });
+            return true;
         } catch (e) {
             state.problems = e.problems || state.problems;
             renderProblems();
@@ -650,6 +651,7 @@
             updateStatus('build blocked', 'error');
             $('#save-btn').disabled = false;
             toast(e.message.split('\n')[0], { kind: 'error', ms: 5000 });
+            return false;
         }
     }
 
@@ -664,70 +666,306 @@
         });
     }
 
-    // ================================================================ publish drawer
-    function openDrawer() {
-        $('#drawer').classList.add('open');
-        $('#drawer').setAttribute('aria-hidden', 'false');
-        $('#drawer-backdrop').hidden = false;
+    // ================================================================ review: preview before committing
+    // Shows the WHOLE website with the draft (/draft/) next to the last commit
+    // (/head/), lists what changed, and is the only place commits happen.
+    const review = { data: null, view: 'after', width: '100%', lead: null };
+    const SECTION_ORDER = ['home', 'about', 'experience', 'portfolio', 'skills', 'contact', 'footer'];
+    // Where section-level (non-list) edits show up on the page.
+    const SECTION_TARGETS = {
+        hero: '#home .hero-identity', about: '#about .about-manifesto', experience: '#experience .section-header',
+        portfolio: '#portfolio .section-header', skills: '#skills', contact: '#contact', footer: '#footer .footer-quote',
+        ticker: '#data-ticker', site: null
+    };
+    const KIND_LABEL = { added: 'new', edited: 'edited', removed: 'removed', reordered: 'moved' };
+
+    const frameOf = side => $(side === 'before' ? '#frame-before' : '#frame-after');
+    const frameDoc = side => { try { return frameOf(side).contentDocument; } catch (e) { return null; } };
+    const visibleSides = () => (review.view === 'split' ? ['before', 'after'] : [review.view]);
+
+    async function openReview() {
+        $('#review').hidden = false;
+        document.body.classList.add('reviewing');
         $('#git-log').hidden = true;
-        const names = [...state.touched].map(k => (state.schema.find(s => s.key === k) || {}).label || k);
-        const msg = $('#commit-msg');
-        if (!msg.value) msg.value = names.length ? `content: update ${names.join(', ').toLowerCase()}` : 'content: update portfolio';
-        refreshGit();
-    }
-    function closeDrawer() {
-        $('#drawer').classList.remove('open');
-        $('#drawer').setAttribute('aria-hidden', 'true');
-        $('#drawer-backdrop').hidden = true;
+        $('#review-changes').innerHTML = '<div class="review-empty mono">comparing with the last commit…</div>';
+        $('#review-diff').textContent = '';
+        await loadReview();
     }
 
-    async function refreshGit() {
-        const card = $('#git-card');
-        card.innerHTML = '<span class="mono dim">reading git status…</span>';
+    function closeReview() {
+        $('#review').hidden = true;
+        document.body.classList.remove('reviewing');
+        // stop the two full sites (animations, canvases) while hidden
+        frameOf('before').src = 'about:blank';
+        frameOf('after').src = 'about:blank';
+    }
+
+    async function loadReview() {
+        let d;
         try {
-            state.git = await api('GET', '/api/git');
-        } catch (e) { card.textContent = e.message; return; }
+            d = await api('POST', '/api/review', { content: state.content });
+        } catch (e) {
+            $('#review-changes').innerHTML = '';
+            $('#review-changes').append(h('div', { class: 'review-empty error', text: 'Could not build the preview: ' + e.message }));
+            return;
+        }
+        review.data = d;
+        if (!d.ok) {
+            $('#review-changes').innerHTML = '';
+            $('#review-changes').append(h('div', { class: 'review-empty error' },
+                h('strong', { text: 'The preview could not be built:' }),
+                ...d.problems.filter(p => p.level === 'error').map(p => h('div', { class: 'problem error', text: p.msg }))));
+            $('#commit-only-btn').disabled = $('#commit-push-btn').disabled = true;
+            return;
+        }
+        state.git = d.git;
         updatePublishBadge();
-        const g = state.git;
-        card.innerHTML = '';
-        if (!g.available) { card.append(h('p', { text: 'This folder is not a git repository.' })); return; }
-        card.append(...[
-            h('div', { class: 'git-row' }, h('span', { class: 'dim', text: 'branch' }), h('code', { text: g.branch }),
-                g.hasUpstream ? h('span', { class: 'dim', text: `${g.ahead} ahead · ${g.behind} behind` }) : h('span', { class: 'warn-text', text: 'no upstream — first push sets it' })),
-            isDirty() ? h('div', { class: 'git-warn' }, h('i', { class: 'fa-solid fa-triangle-exclamation' }), ' You have unsaved edits. Save & build first, or they will not be published.') : null,
-            h('div', { class: 'git-files' },
-                g.changes.length
-                    ? g.changes.map(c => h('div', { class: 'git-file mono' }, h('span', { class: 'git-st', text: c.slice(0, 2).trim() || '?' }), c.slice(3)))
-                    : h('div', { class: 'dim', text: g.ahead ? 'No uncommitted changes — commits are waiting to be pushed.' : 'Nothing to publish — everything is committed and pushed.' }))
-        ].filter(Boolean));
-        const nothing = !g.changes.length && !g.ahead;
-        $('#commit-only-btn').disabled = !g.changes.length;
-        $('#commit-push-btn').disabled = nothing;
-        $('#commit-push-btn span').textContent = g.changes.length ? 'Commit & push' : 'Push';
+        const head = d.head;
+        $('#review-meta').textContent = head
+            ? `Before = last commit ${head.hash} · “${head.subject}” · ${head.when}`
+            : 'No commits yet: everything is new';
+        $('#pane-before-hash').textContent = head ? '· ' + head.hash : '';
+        renderChanges();
+        renderSourceDiff();
+        renderReviewGit();
+        if (!$('#commit-msg').value || $('#commit-msg').dataset.auto === '1') {
+            $('#commit-msg').value = d.suggestedMessage;
+            $('#commit-msg').dataset.auto = '1';
+        }
+        loadReviewFrames();
     }
 
-    async function publish(push) {
+    function loadReviewFrames() {
+        const t = Date.now();
+        for (const side of ['before', 'after']) {
+            const frame = frameOf(side);
+            frame.onload = () => prepareFrame(side);
+            frame.src = (side === 'before' ? '/head/' : '/draft/') + '?t=' + t;
+        }
+        fitFrames();
+    }
+
+    /** Runs inside each loaded site: preview-only outlines, scroll sync, shortcuts. */
+    function prepareFrame(side) {
+        const doc = frameDoc(side);
+        if (!doc || !doc.body || doc.location.href === 'about:blank') return;
+        const win = doc.defaultView;
+        const style = doc.createElement('style');
+        style.textContent = [
+            '.loader{display:none!important}',
+            '[data-factory-mark]{outline-offset:6px}',
+            '[data-factory-mark="added"]{outline:3px solid #2bb36f!important}',
+            '[data-factory-mark="edited"]{outline:3px dashed #e0a030!important}',
+            '[data-factory-mark="removed"]{outline:3px dashed #ff6b4a!important}',
+            '[data-factory-flash]{outline:4px solid #7d6bff!important;outline-offset:8px;transition:outline-color .3s}',
+            'html.factory-no-marks [data-factory-mark]:not([data-factory-flash]){outline:none!important}'
+        ].join('\n');
+        doc.head.appendChild(style);
+        doc.body.classList.add('page-reveal'); // skip the loader animation inside the panes
+        doc.documentElement.classList.toggle('factory-no-marks', !$('#review-outline').checked);
+        markChanges(side);
+        const lead = () => { review.lead = side; };
+        ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => win.addEventListener(ev, lead, { passive: true }));
+        win.addEventListener('scroll', () => syncScroll(side), { passive: true });
+        win.addEventListener('keydown', onKey);
+    }
+
+    function findTarget(doc, change, side) {
+        if (!doc) return null;
+        const idx = side === 'before' ? change.oldIndex : change.newIndex;
+        if (change.list && idx != null) {
+            const sel = PREVIEW_TARGETS[change.section + '.' + change.list];
+            if (sel) {
+                const nodes = doc.querySelectorAll(sel);
+                return sel.startsWith('#contact-terminal') ? nodes[0] : nodes[idx] || null;
+            }
+        }
+        const section = state.schema.find(s => s.key === change.section);
+        if (change.list) return section && section.anchor ? doc.getElementById(section.anchor) : null;
+        const sel = SECTION_TARGETS[change.section];
+        return sel ? doc.querySelector(sel) : null;
+    }
+
+    function markChanges(side) {
+        const doc = frameDoc(side);
+        if (!doc || !review.data) return;
+        review.data.changes.forEach(c => {
+            if (c.kind === 'reordered') return;
+            if (side === 'before' && c.kind === 'added') return;
+            if (side === 'after' && c.kind === 'removed') return;
+            const el = findTarget(doc, c, side);
+            if (el && !el.hasAttribute('data-factory-mark')) el.setAttribute('data-factory-mark', c.kind);
+        });
+    }
+
+    /** Side by side: keep both sites on the same part of the page. */
+    function syncScroll(from) {
+        if (review.view !== 'split' || review.lead !== from) return;
+        const to = from === 'before' ? 'after' : 'before';
+        const a = frameDoc(from), b = frameDoc(to);
+        if (!a || !b || !a.body || !b.body) return;
+        const y = a.defaultView.scrollY;
+        const absTop = (doc, el) => el.getBoundingClientRect().top + doc.defaultView.scrollY;
+        let id = null;
+        for (const s of SECTION_ORDER) { const el = a.getElementById(s); if (el && absTop(a, el) <= y + 1) id = s; }
+        const ea = id && a.getElementById(id), eb = id && b.getElementById(id);
+        let target = y;
+        if (ea && eb) {
+            const ratio = ea.offsetHeight ? (y - absTop(a, ea)) / ea.offsetHeight : 0;
+            target = absTop(b, eb) + ratio * eb.offsetHeight;
+        }
+        b.defaultView.scrollTo(0, target);
+    }
+
+    function focusChange(index) {
+        const c = review.data.changes[index];
+        $$('.change').forEach((el, i) => el.classList.toggle('active', i === index));
+        if (c.kind === 'removed' && review.view === 'after') setReviewView('split');
+        if (c.kind === 'added' && review.view === 'before') setReviewView('split');
+        review.lead = null; // programmatic scroll: don't sync
+        for (const side of visibleSides()) {
+            const doc = frameDoc(side);
+            const el = findTarget(doc, c, side);
+            if (!el) continue;
+            if (c.section === 'experience' && c.list === 'items') {
+                const card = el.querySelector('.etl-card');
+                const back = (c.details || []).some(d => /headline|highlights/i.test(d.field));
+                if (card) card.classList.toggle('flipped', back);
+            }
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.setAttribute('data-factory-flash', '');
+            clearTimeout(el._flashT);
+            el._flashT = setTimeout(() => el.removeAttribute('data-factory-flash'), 1400);
+        }
+    }
+
+    function renderChanges() {
+        const d = review.data;
+        const box = $('#review-changes');
+        box.innerHTML = '';
+        $('#review-count').textContent = d.changes.length;
+        if (!d.hasCommittedContent && d.head) {
+            box.append(h('div', { class: 'review-note-box' }, 'The last commit has no admin/content.json yet, so every item is listed as new.'));
+        }
+        if (!d.changes.length) {
+            box.append(h('div', { class: 'review-empty' },
+                h('i', { class: 'fa-solid fa-circle-check' }),
+                h('strong', { text: d.htmlChanged ? 'Markup changes only' : 'No changes since the last commit' }),
+                h('span', { text: d.htmlChanged ? 'Content is the same, but docs/index.html differs. See the source diff.' : 'The website below is exactly what is committed.' })));
+            return;
+        }
+        box.append(h('div', { class: 'review-legend mono' },
+            h('span', { class: 'lg lg-added', text: 'new' }), h('span', { class: 'lg lg-edited', text: 'edited' }),
+            h('span', { class: 'lg lg-removed', text: 'removed' }), h('span', { class: 'dim', text: '· click to find on the page' })));
+        let lastSection = null;
+        d.changes.forEach((c, i) => {
+            if (c.sectionLabel !== lastSection) { box.append(h('div', { class: 'change-section mono', text: c.sectionLabel })); lastSection = c.sectionLabel; }
+            const details = (c.details || []).slice(0, 6).map(dt => h('div', { class: 'change-detail' },
+                h('span', { class: 'cd-field', text: dt.field }),
+                dt.before !== undefined && dt.before !== '' ? h('span', { class: 'cd-before', text: clip(dt.before) }) : null,
+                dt.before !== undefined && dt.before !== '' ? h('i', { class: 'fa-solid fa-arrow-right cd-arrow' }) : null,
+                h('span', { class: 'cd-after', text: clip(dt.after) || '(empty)' })));
+            if ((c.details || []).length > 6) details.push(h('div', { class: 'change-detail dim', text: `+ ${c.details.length - 6} more fields` }));
+            box.append(h('button', { class: 'change change-' + c.kind, onclick: () => focusChange(i) },
+                h('span', { class: 'change-kind mono', text: KIND_LABEL[c.kind] }),
+                h('span', { class: 'change-title', text: c.title }),
+                details.length ? h('div', { class: 'change-details' }, details) : null));
+        });
+    }
+    const clip = s => { s = String(s == null ? '' : s); return s.length > 140 ? s.slice(0, 137) + '…' : s; };
+
+    function renderSourceDiff() {
+        const pre = $('#review-diff');
+        pre.innerHTML = '';
+        const diff = review.data.sourceDiff;
+        if (!diff.trim()) { pre.textContent = 'docs/index.html is identical to the last commit.'; return; }
+        diff.split('\n').forEach(line => {
+            const cls = line.startsWith('@@') ? 'd-hunk' : line.startsWith('+') ? 'd-add' : line.startsWith('-') ? 'd-del' : 'd-ctx';
+            pre.append(h('span', { class: cls, text: line + '\n' }));
+        });
+    }
+
+    function renderReviewGit() {
+        const d = review.data, g = d.git, box = $('#review-git');
+        box.innerHTML = '';
+        if (!g.available) { box.append(h('span', { class: 'warn-text', text: 'Not a git repository: commit is unavailable.' })); }
+        else {
+            box.append(h('div', {}, h('span', { class: 'dim', text: 'branch ' }), h('code', { text: g.branch }),
+                g.hasUpstream ? h('span', { class: 'dim', text: ` · ${g.ahead} ahead · ${g.behind} behind` }) : h('span', { class: 'warn-text', text: ' · not pushed yet' })));
+            if (g.behind) box.append(h('div', { class: 'warn-text', text: `The remote has ${g.behind} commit(s) you don't have. Pull before pushing.` }));
+            if (d.otherFiles.length) box.append(h('div', { class: 'warn-text', text: 'Also changed in docs/ and will be committed: ' + d.otherFiles.map(f => f.slice(3)).join(', ') }));
+        }
+        const pending = d.changes.length || d.htmlChanged || isDirty() || (g.changes || []).length;
+        $('#commit-only-btn').disabled = !g.available || !pending;
+        $('#commit-push-btn').disabled = !g.available || (!pending && !g.ahead);
+        $('#commit-push-btn span').textContent = pending ? 'Commit & push' : 'Push';
+    }
+
+    function setReviewView(view) {
+        review.view = view;
+        $('#review-stage').dataset.view = view;
+        $$('#review-view button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+        fitFrames();
+    }
+
+    /**
+     * Render each pane at a real device width and scale it down to fit, so the
+     * site shows the layout visitors get (desktop = a 1440px viewport), even in
+     * a narrow side-by-side pane.
+     */
+    const DESKTOP_WIDTH = 1440;
+    function fitFrames() {
+        for (const side of ['before', 'after']) {
+            const frame = frameOf(side);
+            const box = frame.parentElement;
+            const cs = getComputedStyle(box);
+            const availW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            const availH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+            if (!availW || !availH) continue; // pane hidden
+            const target = review.width === '100%' ? Math.max(DESKTOP_WIDTH, availW) : parseInt(review.width, 10);
+            const scale = Math.min(1, availW / target);
+            frame.style.width = target + 'px';
+            frame.style.height = (availH / scale) + 'px';
+            frame.style.transform = scale < 1 ? `scale(${scale})` : '';
+            frame.style.flex = '0 0 auto';
+            // a scaled element keeps its layout size: pull the wrapper back in
+            frame.style.marginRight = scale < 1 ? (-(target - target * scale)) + 'px' : '';
+            frame.style.marginBottom = scale < 1 ? (-(availH / scale - availH)) + 'px' : '';
+            const label = $(side === 'before' ? '#pane-before-zoom' : '#pane-after-zoom');
+            if (!label) continue;
+            label.textContent = `${review.width === '100%' ? 'desktop' : review.width === '820px' ? 'tablet' : 'mobile'} ${target}px` + (scale < 1 ? ` · ${Math.round(scale * 100)}%` : '');
+        }
+    }
+
+    async function commitFromReview(push) {
         const log = $('#git-log');
+        $('#commit-only-btn').disabled = $('#commit-push-btn').disabled = true;
+        if (isDirty()) {
+            const ok = await save();
+            if (!ok) { renderReviewGit(); return; }
+        }
         log.hidden = false;
         log.textContent = push ? 'committing and pushing…' : 'committing…';
-        $('#commit-only-btn').disabled = $('#commit-push-btn').disabled = true;
         try {
             const res = await api('POST', '/api/publish', { message: $('#commit-msg').value, push });
             log.textContent = res.log.join('\n\n') || 'done';
             state.git = res.git;
-            if (push) { state.touched.clear(); $('#commit-msg').value = ''; renderRail(); }
-            toast(push ? 'Pushed — GitHub Pages will update shortly.' : 'Committed.', { kind: 'ok', ms: 5000 });
+            state.touched.clear();
+            renderRail();
+            $('#commit-msg').value = '';
+            toast(push ? 'Committed and pushed. GitHub Pages will update shortly.' : 'Committed locally. Push when ready.', { kind: 'ok', ms: 6000 });
         } catch (e) {
             log.textContent = (e.log || []).join('\n\n') + (e.log ? '\n\n' : '') + 'Error: ' + e.message;
             toast(e.message, { kind: 'error' });
         }
-        refreshGit();
+        await loadReview();
+        $('#git-log').hidden = false;
     }
 
     // ================================================================ boot
     function onKey(e) {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
-        if (e.key === 'Escape') closeDrawer();
+        if (e.key === 'Escape' && !$('#review').hidden) closeReview();
     }
 
     async function boot() {
@@ -760,11 +998,34 @@
 
         $('#save-btn').addEventListener('click', save);
         $('#revert-btn').addEventListener('click', revert);
-        $('#publish-btn').addEventListener('click', openDrawer);
-        $('#drawer-close').addEventListener('click', closeDrawer);
-        $('#drawer-backdrop').addEventListener('click', closeDrawer);
-        $('#commit-only-btn').addEventListener('click', () => publish(false));
-        $('#commit-push-btn').addEventListener('click', () => publish(true));
+        $('#publish-btn').addEventListener('click', openReview);
+        $('#review-back').addEventListener('click', closeReview);
+        $('#commit-only-btn').addEventListener('click', () => commitFromReview(false));
+        $('#commit-push-btn').addEventListener('click', () => commitFromReview(true));
+        $('#commit-msg').addEventListener('input', () => { $('#commit-msg').dataset.auto = '0'; });
+        $$('#review-view button').forEach(b => b.addEventListener('click', () => setReviewView(b.dataset.view)));
+        $$('#review-device button').forEach(b => b.addEventListener('click', () => {
+            $$('#review-device button').forEach(x => x.classList.toggle('active', x === b));
+            review.width = b.dataset.w;
+            $('#review-stage').classList.toggle('framed', b.dataset.w !== '100%');
+            // reload so each site starts at this width, as it would on that device
+            if (review.data && review.data.ok) loadReviewFrames(); else fitFrames();
+        }));
+        window.addEventListener('resize', () => { if (!$('#review').hidden) fitFrames(); });
+        $('#review-theme').addEventListener('click', () => ['before', 'after'].forEach(side => {
+            const doc = frameDoc(side);
+            const btn = doc && doc.getElementById('theme-button');
+            if (btn) btn.click();
+        }));
+        $('#review-outline').addEventListener('change', e => ['before', 'after'].forEach(side => {
+            const doc = frameDoc(side);
+            if (doc && doc.documentElement) doc.documentElement.classList.toggle('factory-no-marks', !e.target.checked);
+        }));
+        $$('.review-tabs button').forEach(b => b.addEventListener('click', () => {
+            $$('.review-tabs button').forEach(x => x.classList.toggle('active', x === b));
+            $('#review-changes').hidden = b.dataset.tab !== 'changes';
+            $('#review-source').hidden = b.dataset.tab !== 'source';
+        }));
         $('#problems-btn').addEventListener('click', () => { $('#problems-panel').hidden = !$('#problems-panel').hidden; });
         $('#reload-preview').addEventListener('click', refreshPreview);
         $('#theme-toggle').addEventListener('click', () => {

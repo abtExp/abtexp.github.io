@@ -36,11 +36,30 @@ Requires Node 18+. There is nothing to `npm install`.
 2. **Fill in the details.** The preview on the right re-renders with your unsaved
    edits, scrolls to the component you're editing and highlights it. While you edit
    back-of-card text, the experience card flips to show it.
-3. **Save & build** (`⌘/Ctrl + S`) writes `admin/content.json` and regenerates
-   `docs/index.html`.
-4. **Publish** commits `docs/` + `admin/content.json` (nothing else) and pushes the
-   current branch. GitHub Pages rebuilds when the branch it serves is updated.
-   If you develop on a feature branch, merge it into the Pages branch as usual.
+3. **Save** (`⌘/Ctrl + S`, optional) writes `admin/content.json` and regenerates
+   `docs/index.html` on disk. Nothing is committed.
+4. **Preview & publish** opens the review screen. Nothing reaches the website until
+   you commit from here:
+   - **The whole website with your changes**, full width and fully interactive
+     (demos, theme toggle, navigation). It is the exact page that will be
+     committed, served with your site's real CSS and JS.
+   - **Before | Side by side | After.** *Before* is the site as of the last commit
+     (its own HTML, CSS and JS from `git HEAD`). Side by side scrolls both together,
+     section by section.
+   - **Desktop / tablet / mobile.** Each pane renders at a real device width
+     (desktop = 1440px) and is scaled down to fit, so you see the real layout.
+   - **Changes list.** Every added, edited, removed or reordered component, with
+     the old → new text. Click one to jump to it on the page. Changed components are
+     outlined (new = solid green, edited = dashed amber, removed = dashed red on
+     *Before*). The outlines exist only in the review panes, never in `docs/`.
+   - **Source diff** shows exactly what changes in `docs/index.html`.
+   - **Open full site** opens the draft at `http://localhost:4321/draft/` in its own
+     tab, loader and all, exactly as visitors will see it. `/head/` is the
+     last-committed site.
+   - **Commit** or **Commit & push.** This saves first if needed, then commits
+     `docs/` + `admin/content.json` (nothing else) with a suggested message.
+     GitHub Pages rebuilds when the branch it serves is updated. If you develop on
+     a feature branch, merge it into the Pages branch as usual.
 
 No server? Edit `admin/content.json` by hand and run `npm run build`.
 
@@ -139,4 +158,5 @@ to `admin/.backups/` (git-ignored) and warns you.
 - All text is HTML-escaped, and `javascript:` URLs are dropped.
 - The admin preview adds a temporary green outline around the component you're
   editing. That exists only in the preview page and is never written to `docs/`.
-- Publishing only ever stages `docs/` and `admin/content.json`.
+- Committing only ever stages `docs/` and `admin/content.json`, and only from the
+  review screen, after you've seen the whole site with the changes.

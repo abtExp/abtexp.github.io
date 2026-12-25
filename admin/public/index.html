@@ -25,17 +25,14 @@
         </div>
 
         <div class="topbar-actions">
-            <a class="btn btn-ghost" href="/site/" target="_blank" rel="noopener" title="Open the built site (docs/) in a new tab">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i><span>Built site</span>
-            </a>
             <button class="btn btn-ghost" id="revert-btn" title="Discard unsaved edits" disabled>
                 <i class="fa-solid fa-rotate-left"></i><span>Discard</span>
             </button>
-            <button class="btn btn-primary" id="save-btn" title="Write admin/content.json and docs/index.html (Ctrl/⌘+S)" disabled>
-                <i class="fa-solid fa-hammer"></i><span>Save &amp; build</span>
+            <button class="btn btn-ghost" id="save-btn" title="Save to disk only: writes admin/content.json and docs/index.html. Nothing is committed. (Ctrl/⌘+S)" disabled>
+                <i class="fa-solid fa-floppy-disk"></i><span>Save</span>
             </button>
-            <button class="btn btn-publish" id="publish-btn" title="Commit and push docs/ so GitHub Pages updates">
-                <i class="fa-solid fa-code-branch"></i><span>Publish</span><span class="badge" id="publish-badge" hidden></span>
+            <button class="btn btn-primary" id="publish-btn" title="Preview the whole website with your changes, then commit">
+                <i class="fa-solid fa-eye"></i><span>Preview &amp; publish</span><span class="badge" id="publish-badge" hidden></span>
             </button>
         </div>
     </header>
@@ -63,7 +60,7 @@
                 <div class="preview-tools">
                     <button class="icon-btn" id="theme-toggle" title="Toggle the site's light / dark theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
                     <button class="icon-btn" id="reload-preview" title="Reload preview"><i class="fa-solid fa-rotate"></i></button>
-                    <a class="icon-btn" href="/preview" target="_blank" rel="noopener" title="Open preview in a new tab"><i class="fa-solid fa-up-right-from-square"></i></a>
+                    <a class="icon-btn" href="/draft/" target="_blank" rel="noopener" id="open-draft" title="Open the whole website with your edits in a new tab"><i class="fa-solid fa-up-right-from-square"></i></a>
                 </div>
             </div>
             <div class="preview-stage" id="preview-stage">
@@ -73,30 +70,69 @@
         </section>
     </main>
 
-    <!-- Publish drawer -->
-    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
-    <aside class="drawer" id="drawer" aria-hidden="true">
-        <header class="drawer-head">
-            <h2><i class="fa-solid fa-code-branch"></i> Publish to GitHub Pages</h2>
-            <button class="icon-btn" id="drawer-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
-        </header>
-        <div class="drawer-body">
-            <p class="drawer-lede">
-                Commits <code>docs/</code> and <code>admin/content.json</code> (nothing else), then pushes the current
-                branch. GitHub Pages rebuilds from <code>docs/</code> within a minute or two once the branch it serves is updated.
-            </p>
-            <div class="git-card" id="git-card"></div>
-            <label class="field">
-                <span class="field-label">Commit message</span>
-                <input type="text" id="commit-msg" class="input" placeholder="content: update portfolio">
-            </label>
-            <div class="drawer-actions">
-                <button class="btn btn-ghost" id="commit-only-btn"><i class="fa-solid fa-check"></i><span>Commit only</span></button>
-                <button class="btn btn-primary" id="commit-push-btn"><i class="fa-solid fa-cloud-arrow-up"></i><span>Commit &amp; push</span></button>
+    <!-- Review screen: the whole website with your changes, before anything is committed -->
+    <div class="review" id="review" hidden aria-modal="true" role="dialog" aria-labelledby="review-title">
+        <header class="review-head">
+            <button class="btn btn-ghost" id="review-back"><i class="fa-solid fa-arrow-left"></i><span>Back to editing</span></button>
+            <div class="review-title">
+                <h2 id="review-title">Preview your changes</h2>
+                <span class="review-meta mono" id="review-meta">comparing with the last commit…</span>
             </div>
-            <pre class="git-log mono" id="git-log" hidden></pre>
+            <div class="seg seg-text" id="review-view" role="group" aria-label="View">
+                <button data-view="before" title="The website as it is in the last commit">Before</button>
+                <button data-view="split" title="Side by side, scrolling together">Side by side</button>
+                <button data-view="after" class="active" title="The whole website with your changes">After</button>
+            </div>
+            <div class="seg" id="review-device" role="group" aria-label="Width">
+                <button data-w="100%" class="active" title="Desktop (1440px viewport)"><i class="fa-solid fa-desktop"></i></button>
+                <button data-w="820px" title="Tablet (820px)"><i class="fa-solid fa-tablet-screen-button"></i></button>
+                <button data-w="390px" title="Mobile (390px)"><i class="fa-solid fa-mobile-screen"></i></button>
+            </div>
+            <button class="icon-btn" id="review-theme" title="Toggle light / dark theme"><i class="fa-solid fa-circle-half-stroke"></i></button>
+            <label class="review-toggle" title="Outline what changed on the page">
+                <input type="checkbox" id="review-outline" checked><span>Outline changes</span>
+            </label>
+            <a class="btn btn-ghost" href="/draft/" target="_blank" rel="noopener" title="Open the whole website with your changes in its own tab, exactly as visitors will see it">
+                <i class="fa-solid fa-up-right-from-square"></i><span>Open full site</span>
+            </a>
+        </header>
+
+        <div class="review-main">
+            <aside class="review-side">
+                <div class="review-tabs" role="tablist">
+                    <button class="active" data-tab="changes" role="tab">Changes <span class="count mono" id="review-count">0</span></button>
+                    <button data-tab="source" role="tab">Source diff</button>
+                </div>
+                <div class="review-panel" id="review-changes"></div>
+                <div class="review-panel" id="review-source" hidden><pre class="diff mono" id="review-diff"></pre></div>
+
+                <div class="review-commit">
+                    <div class="review-git mono" id="review-git"></div>
+                    <label class="field">
+                        <span class="field-label">Commit message</span>
+                        <input type="text" id="commit-msg" class="input" placeholder="content: update portfolio">
+                    </label>
+                    <div class="review-actions">
+                        <button class="btn btn-ghost" id="commit-only-btn" title="Save and commit locally, without pushing"><i class="fa-solid fa-check"></i><span>Commit</span></button>
+                        <button class="btn btn-primary" id="commit-push-btn" title="Save, commit and push so GitHub Pages updates"><i class="fa-solid fa-cloud-arrow-up"></i><span>Commit &amp; push</span></button>
+                    </div>
+                    <p class="review-note">Commits only <code>docs/</code> and <code>admin/content.json</code>.</p>
+                    <pre class="git-log mono" id="git-log" hidden></pre>
+                </div>
+            </aside>
+
+            <div class="review-stage" id="review-stage" data-view="after">
+                <section class="pane pane-before">
+                    <div class="pane-label mono"><span class="dot dot-before"></span>Before · last commit <span id="pane-before-hash"></span><span class="pane-zoom" id="pane-before-zoom"></span></div>
+                    <div class="pane-frame"><iframe id="frame-before" title="Website as last committed" src="about:blank"></iframe></div>
+                </section>
+                <section class="pane pane-after">
+                    <div class="pane-label mono"><span class="dot dot-after"></span>After · with your changes<span class="pane-zoom" id="pane-after-zoom"></span></div>
+                    <div class="pane-frame"><iframe id="frame-after" title="Website with your changes" src="about:blank"></iframe></div>
+                </section>
+            </div>
         </div>
-    </aside>
+    </div>
 
     <div class="toast" id="toast" role="status"></div>
 

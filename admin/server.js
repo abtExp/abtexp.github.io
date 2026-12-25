@@ -7,8 +7,11 @@
 
    Zero dependencies. Binds to 127.0.0.1 only; never deploy this.
      /              admin UI            (admin/public)
-     /site/...      the real site       (docs/, read-only)
-     /preview       live preview of unsaved edits
+     /site/...      the site as saved on disk   (docs/, read-only)
+     /draft/        the WHOLE site with your unsaved edits, exactly as it
+                    will look when published (nothing injected)
+     /head/         the whole site as of the last git commit
+     /preview       editing preview (loader skipped, used by the editor pane)
      /api/...       JSON API used by the admin UI
    ======================================================================== */
 'use strict';
@@ -16,11 +19,13 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { execFile } = require('child_process');
 
 const { withRegistry, normalise, validate } = require('./lib/schema');
 const { REGIONS } = require('./lib/components');
-const { buildPreview, writeSite, readContent, ROOT, SITE_DIR } = require('./lib/build');
+const { buildHtml, buildPreview, writeSite, readContent, readTemplate, ROOT, SITE_DIR } = require('./lib/build');
+const { diffContent, commitMessage } = require('./lib/diff');
 
 const PORT = Number(process.env.PORT) || 4321;
 const HOST = '127.0.0.1';
@@ -35,7 +40,8 @@ const MIME = {
     '.webm': 'video/webm', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8'
 };
 
-let previewHtml = null; // last rendered draft
+let previewHtml = null;   // last rendered draft (editing preview)
+let draftContent = null;  // last draft sent by the admin (whole-site preview at /draft/)
 
 // ------------------------------------------------------------------ utils
 function send(res, status, body, type = 'application/json; charset=utf-8') {
@@ -77,10 +83,50 @@ function serveStatic(res, base, rel) {
 
 function git(args) {
     return new Promise(resolve => {
-        execFile('git', args, { cwd: ROOT, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+        execFile('git', args, { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
             resolve({ ok: !err, code: err ? err.code : 0, stdout: String(stdout), stderr: String(stderr) });
         });
     });
+}
+
+/** A file's bytes at a git revision, or null if it doesn't exist there. */
+function gitShow(spec) {
+    return new Promise(resolve => {
+        execFile('git', ['show', spec], { cwd: ROOT, encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+            resolve(err ? null : stdout);
+        });
+    });
+}
+
+async function headInfo() {
+    const r = await git(['log', '-1', '--format=%h%x00%s%x00%cr']);
+    if (!r.ok || !r.stdout.trim()) return null;
+    const [hash, subject, when] = r.stdout.trim().split('\0');
+    return { hash, subject, when };
+}
+
+async function headContent() {
+    const buf = await gitShow('HEAD:admin/content.json');
+    if (!buf) return null;
+    try { return JSON.parse(buf.toString('utf8')); } catch (e) { return null; }
+}
+
+/** Unified diff of two texts, via `git diff --no-index` on temp files. */
+async function textDiff(before, after) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-diff-'));
+    const a = path.join(dir, 'committed.html');
+    const b = path.join(dir, 'draft.html');
+    fs.writeFileSync(a, before);
+    fs.writeFileSync(b, after);
+    const r = await git(['diff', '--no-index', '--no-color', '-U3', '--', a, b]);
+    fs.rmSync(dir, { recursive: true, force: true });
+    // drop the header lines that mention the temp paths
+    return r.stdout.split('\n').filter(l => !/^(diff --git|index |--- |\+\+\+ )/.test(l)).join('\n');
+}
+
+/** The draft rendered as the real page would be — no admin helpers. */
+function draftHtml() {
+    return buildHtml(readTemplate(), draftContent || readContent());
 }
 
 // Only these paths are ever staged / committed by the publish button.
@@ -116,6 +162,7 @@ const api = {
         const problems = validate(content);
         try {
             previewHtml = buildPreview(content);
+            draftContent = content;
         } catch (e) {
             // Style-guard failures: keep showing the last good preview.
             return { ok: false, problems: problems.concat(e.problems || [{ level: 'error', msg: e.message }]) };
@@ -123,9 +170,42 @@ const api = {
         return { ok: true, problems };
     },
 
+    // Everything the Review screen needs: what changed since the last commit.
+    'POST /api/review': async body => {
+        const content = normalise(body.content);
+        const problems = validate(content);
+        let html;
+        try {
+            html = buildHtml(readTemplate(), content);
+            draftContent = content;
+            previewHtml = buildPreview(content);
+        } catch (e) {
+            return { ok: false, problems: problems.concat(e.problems || [{ level: 'error', msg: e.message }]) };
+        }
+        const [head, committedContent, committedHtml, status] = await Promise.all([
+            headInfo(), headContent(), gitShow('HEAD:docs/index.html'), gitStatus()
+        ]);
+        const changes = diffContent(committedContent || {}, content);
+        const committed = committedHtml ? committedHtml.toString('utf8') : '';
+        const sourceDiff = committed === html ? '' : await textDiff(committed, html);
+        // other files in docs/ that differ from the last commit (e.g. hand edits to app.js)
+        const otherFiles = status.changes.filter(c => !/ (docs\/index\.html|admin\/content\.json)$/.test(c));
+        return {
+            ok: true, problems, changes, head,
+            hasCommittedContent: !!committedContent,
+            hasCommittedSite: !!committedHtml,
+            suggestedMessage: commitMessage(changes),
+            sourceDiff: sourceDiff.length > 600000 ? sourceDiff.slice(0, 600000) + '\n… (diff truncated)' : sourceDiff,
+            htmlChanged: committed !== html,
+            otherFiles,
+            git: status
+        };
+    },
+
     'POST /api/save': async body => {
         const result = writeSite(body.content);
-        previewHtml = buildPreview(readContent());
+        draftContent = readContent();
+        previewHtml = buildPreview(draftContent);
         return { ok: true, changed: result.changed, problems: result.problems, git: await gitStatus() };
     },
 
@@ -183,7 +263,31 @@ const server = http.createServer(async (req, res) => {
             return send(res, 500, `<pre>${e.message}</pre>`, MIME['.html']);
         }
     }
-    if (pathname === '/site' ) { res.writeHead(302, { Location: '/site/' }); return res.end(); }
+    // Whole-site preview of the draft: same page as production, nothing injected.
+    if (pathname === '/draft' || pathname === '/head' || pathname === '/site') {
+        res.writeHead(302, { Location: pathname + '/' });
+        return res.end();
+    }
+    if (pathname === '/draft/' || pathname === '/draft/index.html') {
+        try { return send(res, 200, draftHtml(), MIME['.html']); }
+        catch (e) { return send(res, 500, `<pre>${e.message}</pre>`, MIME['.html']); }
+    }
+    if (pathname.startsWith('/draft/')) return serveStatic(res, SITE_DIR, pathname.slice('/draft/'.length));
+
+    // The site exactly as it was in the last commit (files read from git HEAD).
+    if (pathname.startsWith('/head/')) {
+        let rel = decodeURIComponent(pathname.slice('/head/'.length)) || 'index.html';
+        if (rel.endsWith('/')) rel += 'index.html';
+        if (rel.split('/').includes('..')) return send(res, 403, { error: 'Forbidden' });
+        const buf = await gitShow('HEAD:docs/' + rel);
+        if (!buf) {
+            return rel === 'index.html'
+                ? send(res, 200, '<p style="font-family:sans-serif;padding:40px">No committed version of the site yet.</p>', MIME['.html'])
+                : send(res, 404, 'Not found', 'text/plain');
+        }
+        return send(res, 200, buf, MIME[path.extname(rel).toLowerCase()] || 'application/octet-stream');
+    }
+
     if (pathname.startsWith('/site/')) return serveStatic(res, SITE_DIR, pathname.slice('/site/'.length));
     return serveStatic(res, PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname.slice(1));
 });
