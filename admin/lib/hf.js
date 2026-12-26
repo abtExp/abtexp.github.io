@@ -30,6 +30,7 @@ const DTYPES = [
     { value: 'fp16', label: 'fp16 (half size, full quality)' },
     { value: 'fp32', label: 'fp32 (full size)' }
 ];
+const WARN_MB = 100, MAX_MB = 300; // download size limits for in-browser models
 const DTYPE_SUFFIX = { fp32: '', fp16: '_fp16', q8: '_quantized', q4: '_q4' };
 
 const ID = '[A-Za-z0-9][\\w.-]*';
@@ -128,10 +129,24 @@ async function checkModel(input, task, dtype = 'q8') {
     }
     const sizeOf = f => (f.lfs && f.lfs.size) || f.size || 0;
     const known = Object.values(DTYPE_SUFFIX).filter(Boolean);
-    const forDtype = d => onnx.filter(f => {
+    // "onnx/decoder_model_merged_quantized.onnx_data" → { base: "decoder_model_merged", dtype: "q8" }
+    const parsed = onnx.map(f => {
         const stem = f.path.replace(/^onnx\//, '').replace(/\.onnx(_data(_\d+)?)?$/, '');
-        return d === 'fp32' ? !known.some(s => stem.endsWith(s)) && !/_(int8|uint8|bnb4|q4f16)$/.test(stem) : stem.endsWith(DTYPE_SUFFIX[d]);
-    });
+        const d = Object.keys(DTYPE_SUFFIX).find(k => DTYPE_SUFFIX[k] && stem.endsWith(DTYPE_SUFFIX[k]));
+        if (d) return { f, dtype: d, base: stem.slice(0, -DTYPE_SUFFIX[d].length) };
+        if (/_(int8|uint8|bnb4|q4f16)$/.test(stem) || known.some(k => stem.endsWith(k))) return null; // other formats
+        return { f, dtype: 'fp32', base: stem };
+    }).filter(Boolean);
+    // Only the files Transformers.js actually loads: the single "model", or an
+    // encoder plus the merged decoder (not every alternative export in the repo).
+    const needed = d => {
+        const bases = new Set(parsed.filter(x => x.dtype === d).map(x => x.base));
+        if (bases.has('model')) return ['model'];
+        const dec = bases.has('decoder_model_merged') ? 'decoder_model_merged' : bases.has('decoder_model') ? 'decoder_model' : null;
+        if (dec) return (bases.has('encoder_model') ? ['encoder_model'] : []).concat(dec);
+        return [...bases];
+    };
+    const forDtype = d => { const want = needed(d); return parsed.filter(x => x.dtype === d && want.includes(x.base)).map(x => x.f); };
     const available = DTYPES.map(d => d.value).filter(d => forDtype(d).length);
     const chosen = forDtype(dtype);
     if (!chosen.length) {
@@ -142,8 +157,9 @@ async function checkModel(input, task, dtype = 'q8') {
     const notes = [];
     let level = 'ok';
     if (pipelineTag && task && !sameTask(pipelineTag, task)) { level = 'warn'; notes.push(`It's tagged "${pipelineTag}", not "${task}"; check the task.`); }
-    if (mb > 1500) { level = 'error'; notes.push(`It's a ${mb} MB download for every new visitor: too big for a browser demo. Try a smaller or more quantized model.`); }
-    else if (mb > 350) { if (level === 'ok') level = 'warn'; notes.push(`${mb} MB download on first visit (cached afterwards). Consider a smaller precision or model.`); }
+    // Browser demos are for small models; anything bigger belongs in a Space.
+    if (mb > MAX_MB) { level = 'error'; notes.push(`Too big for a browser demo: every new visitor would download ${mb} MB. Use a smaller model or precision, or host it as a Space.`); }
+    else if (mb > WARN_MB) { if (level === 'ok') level = 'warn'; notes.push(`That's on the heavy side for a browser demo (aim for under ${WARN_MB} MB). A smaller precision, or a Space, would load faster.`); }
     const lead = level === 'error' ? `${mb} MB (${dtype}).` : `Runs in the browser · ${mb} MB download (${dtype}) · cached after the first visit.`;
     return { ...size, ok: level !== 'error', level, message: [lead].concat(notes).join(' ') };
 }

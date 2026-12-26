@@ -184,7 +184,7 @@ const SECTIONS = [
                     { key: 'demoType', label: 'Demo', type: 'select', options: [
                         { value: 'none', label: 'No demo' },
                         { value: 'space', label: 'Hugging Face Space (your live app, in the demo window)' },
-                        { value: 'model', label: 'Model running in the visitor\'s browser' },
+                        { value: 'model', label: 'Small model running in the visitor\'s browser' },
                         { value: 'builtin', label: 'Built-in animation (demo window)' },
                         { value: 'embed', label: 'Embedded URL (any site that allows iframes)' },
                         { value: 'link', label: 'External link (opens a new tab)' }
@@ -194,7 +194,7 @@ const SECTIONS = [
                     { key: 'demoTask', label: 'Task', type: 'select', options: BROWSER_TASKS.map(({ value, label }) => ({ value, label })), when: { key: 'demoType', is: ['model'] },
                         help: 'Decides the demo screen: image tasks get upload / camera, audio tasks get record / upload, text tasks get a prompt.' },
                     { key: 'demoModel', label: 'Model', type: 'text', check: 'model', placeholder: 'owner/model-name', when: { key: 'demoType', is: ['model'] },
-                        help: 'A public model with ONNX weights (Transformers.js-compatible). It downloads to the visitor\'s browser once and runs there: no server needed.' },
+                        help: 'For small models only (aim for under 100 MB): a public model with ONNX weights (Transformers.js-compatible, e.g. from Xenova/ or onnx-community/). It downloads to the visitor\'s browser once and runs there. For anything bigger, use a Space.' },
                     { key: 'demoDtype', label: 'Precision', type: 'select', options: DTYPES, half: true, when: { key: 'demoType', is: ['model'] } },
                     { key: 'demoSample', label: 'Example input', type: 'text', half: true, when: { key: 'demoType', is: ['model'] },
                         placeholder: 'image / audio URL, or a prompt',

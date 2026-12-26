@@ -125,7 +125,8 @@ Each project's **Demo** setting decides what its "See live demo" button does:
   - Gradio apps follow the site's light/dark theme.
   - Free Spaces sleep when idle. Visitors then see a "waking up" message with a
     clock, and the app appears as soon as it's running.
-- **Model running in the visitor's browser:** pick a task and a Hugging Face model
+- **Small model running in the visitor's browser** (optional; Spaces are the main
+  option): pick a task and a small Hugging Face model
   with ONNX weights (Transformers.js-compatible, e.g. from `Xenova/` or
   `onnx-community/`). It downloads to the visitor's browser once, is cached, and
   runs there, with no server and no cold start. The task decides the demo screen:
@@ -137,8 +138,9 @@ Each project's **Demo** setting decides what its "See live demo" button does:
     entities): an editable prompt with streamed output.
 
   The editor checks that the model is public, has weights for the chosen
-  **Precision**, and how big the download is: a warning over 350 MB, an error over
-  1.5 GB. **Example input** runs automatically when the demo opens. For images and
+  **Precision**, and how big the download is (counting only the files that
+  actually load): a warning over 100 MB, an error over 300 MB. Anything bigger
+  belongs in a Space. **Example input** runs automatically when the demo opens. For images and
   audio, put the file in `docs/` (e.g. `docs/resources/demo/street.jpg`, entered as
   `resources/demo/street.jpg`) so it loads from your own site.
 - **Built-in animation:** one of the six interactive demos that ship in `app.js`.
