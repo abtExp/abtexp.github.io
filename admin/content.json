@@ -1,0 +1,613 @@
+{
+  "site": {
+    "title": "Anubhav Tiwari · Senior ML Engineer",
+    "author": "Anubhav Tiwari",
+    "description": "Anubhav Tiwari — Senior Machine Learning Engineer with 5+ years shipping production ML across computer vision, audio signal processing, NLP and MLOps.",
+    "shareDescription": "5+ years shipping production ML — computer vision, audio, NLP & MLOps. Explore live demos of real systems.",
+    "url": "https://abtexp.github.io/",
+    "ogImage": "https://abtexp.github.io/resources/images/og-cover.png",
+    "twitterHandle": "@overfitowl"
+  },
+  "hero": {
+    "name": "Anubhav Tiwari",
+    "role": "Senior Machine Learning Engineer",
+    "tagline": "five years shipping production ML",
+    "location": "bangalore · india",
+    "status": "open to opportunities",
+    "bio": "Anubhav Tiwari — Senior Machine Learning Engineer based in Bangalore, India, with five years shipping production machine learning across computer vision, audio signal processing, natural language processing, and MLOps. Open to opportunities.",
+    "ctaLabel": "Explore Work",
+    "resumeLabel": "Resume",
+    "resumeUrl": "https://drive.google.com/file/d/1mv2CHjsFoZ1qoV_ehRT2NsJEjkj4Z6nB/view?usp=sharing",
+    "socials": [
+      {
+        "label": "GitHub",
+        "icon": "fa-brands fa-github",
+        "url": "https://github.com/abtExp"
+      },
+      {
+        "label": "LinkedIn",
+        "icon": "fa-brands fa-linkedin-in",
+        "url": "https://www.linkedin.com/in/abtExp"
+      },
+      {
+        "label": "X",
+        "icon": "fa-brands fa-x-twitter",
+        "url": "https://x.com/overfitowl"
+      },
+      {
+        "label": "Email",
+        "icon": "fa-solid fa-envelope",
+        "url": "mailto:abt.exp@gmail.com"
+      }
+    ],
+    "clusterLabels": [
+      {
+        "text": "computer vision"
+      },
+      {
+        "text": "python"
+      },
+      {
+        "text": "nlp"
+      },
+      {
+        "text": "audio"
+      },
+      {
+        "text": "mlops"
+      }
+    ],
+    "portraitImage": "resources/images/cutout.png",
+    "portraitBoxes": [
+      {
+        "id": "hair",
+        "box": [
+          326,
+          20,
+          674,
+          366
+        ],
+        "label": "5+ yrs shipping ML",
+        "conf": 0.97,
+        "side": "left"
+      },
+      {
+        "id": "glasses",
+        "box": [
+          334,
+          372,
+          658,
+          486
+        ],
+        "label": "Senior ML Engineer",
+        "conf": 0.99,
+        "side": "right"
+      },
+      {
+        "id": "face",
+        "box": [
+          360,
+          250,
+          640,
+          706
+        ],
+        "label": "Anubhav Tiwari",
+        "conf": 0.99,
+        "side": "left"
+      },
+      {
+        "id": "shirt",
+        "box": [
+          36,
+          700,
+          966,
+          998
+        ],
+        "label": "Bangalore · India",
+        "conf": 0.95,
+        "side": "right"
+      }
+    ]
+  },
+  "about": {
+    "eyebrow": "about",
+    "headline": "I build production ML\nsystems that *actually ship.*",
+    "body": "Most ML work dies between the notebook and prod. Mine doesn't. Five years of owning the full cycle — from data pipeline design through model development, cloud deployment, and monitoring in production. I work across computer vision, audio signal processing, NLP, and MLOps, and I treat the engineering quality of the system as seriously as the model accuracy.",
+    "cards": [
+      {
+        "color": "coral",
+        "icon": "fa-solid fa-eye",
+        "title": "Computer Vision",
+        "text": "Crowd density estimation, object detection, license-plate recognition, face recognition. Real-time video pipelines at production scale.",
+        "viz": "bbox"
+      },
+      {
+        "color": "amber",
+        "icon": "fa-solid fa-wave-square",
+        "title": "Audio & Signal",
+        "text": "Voice activity detection, speaker diarization, noise-robust systems. Signal-level engineering in real-world noisy environments.",
+        "viz": "wave"
+      },
+      {
+        "color": "violet",
+        "icon": "fa-solid fa-language",
+        "title": "NLP & Code Gen",
+        "text": "Natural-language-to-code models, semantic understanding, research prototypes. Published papers in deep learning for code.",
+        "viz": "tokens"
+      }
+    ]
+  },
+  "experience": {
+    "eyebrow": "experience.log",
+    "title": "A *five-year trajectory* shipping ML at scale",
+    "lede": "From research labs to production cloud — four roles, one through-line: own the lifecycle.",
+    "items": [
+      {
+        "company": "Quantiphi Analytics",
+        "role": "Senior Machine Learning Engineer",
+        "start": "2023",
+        "end": "Present",
+        "icon": "fa-solid fa-building",
+        "color": "mint",
+        "badge": "current",
+        "badgeTone": "mint",
+        "active": true,
+        "tags": [
+          "CV",
+          "Audio",
+          "Cloud"
+        ],
+        "headline": "Shipping *production CV & audio systems* end-to-end — from crowd density to license plates to speaker diarization.",
+        "bullets": [
+          "Crowd density estimation models holding 95%+ accuracy in varied lighting",
+          "License plate recognition pipelines on real-time video streams",
+          "Voice activity detection hardened for noisy production audio",
+          "Speaker diarization models deployed across cloud infrastructure"
+        ]
+      },
+      {
+        "company": "Quantiphi Analytics",
+        "role": "Machine Learning Engineer · L2",
+        "start": "2022",
+        "end": "2023",
+        "icon": "fa-solid fa-laptop-code",
+        "color": "violet",
+        "badge": "",
+        "badgeTone": "mint",
+        "active": false,
+        "tags": [
+          "CV",
+          "Face Rec",
+          "AWS / GCP"
+        ],
+        "headline": "Leading ML initiatives from *POC through production* deployment for enterprise clients.",
+        "bullets": [
+          "Established face recognition capabilities for enterprise clients",
+          "Built object detection models with high precision in real-world scenes",
+          "Deployed ML solutions across AWS and GCP infrastructure",
+          "Owned the lifecycle from data through monitoring"
+        ]
+      },
+      {
+        "company": "Verifyer Technologies",
+        "role": "Machine Learning Engineer",
+        "start": "2021",
+        "end": "2022",
+        "icon": "fa-solid fa-chart-line",
+        "color": "coral",
+        "badge": "",
+        "badgeTone": "mint",
+        "active": false,
+        "tags": [
+          "Analytics",
+          "Modeling"
+        ],
+        "headline": "Designed ML models for *varied business problems* — data exploration through operational deployment.",
+        "bullets": [
+          "Designed models tailored to specific business problems",
+          "Analyzed large datasets to surface actionable insights",
+          "Built high-accuracy prediction models for operational use",
+          "Delivered data-driven solutions with cross-functional teams"
+        ]
+      },
+      {
+        "company": "RMgX Technologies",
+        "role": "Machine Learning Engineer",
+        "start": "2019",
+        "end": "2020",
+        "icon": "fa-solid fa-graduation-cap",
+        "color": "amber",
+        "badge": "origin",
+        "badgeTone": "amber",
+        "active": false,
+        "tags": [
+          "NLP",
+          "Research"
+        ],
+        "headline": "Started in *NLP research* — published papers, prototyped novel architectures, mentored juniors.",
+        "bullets": [
+          "Conducted research in natural language processing",
+          "Published papers on innovative deep learning models",
+          "Implemented prototype solutions for academic research",
+          "Mentored junior researchers in ML methodologies"
+        ]
+      }
+    ]
+  },
+  "portfolio": {
+    "eyebrow": "selected_work",
+    "title": "{Count} shipped systems, *each with a live demo*",
+    "lede": "From crowd-density estimation to live MLOps pipelines — open any card to play with the real thing.",
+    "projects": [
+      {
+        "shortTitle": "Crowd Density Estimation",
+        "color": "mint",
+        "size": "full",
+        "domain": "computer vision · pytorch",
+        "headline": "A real-time crowd density model that holds *95%+ accuracy* across varied lighting conditions.",
+        "body": "Density mapping for public spaces — built end-to-end from data pipeline through deployment.",
+        "tags": [
+          "PyTorch",
+          "CV",
+          "Real-time"
+        ],
+        "demoType": "builtin",
+        "demoKey": "crowd",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "preset",
+        "visualPreset": "crowd",
+        "code": "",
+        "icons": []
+      },
+      {
+        "shortTitle": "Speaker Diarization",
+        "color": "coral",
+        "size": "half",
+        "domain": "audio · signal processing",
+        "headline": "Speaker diarization that figures out *who-spoke-when* in noisy real-world audio.",
+        "body": "Separating overlapping voices into clean speaker timelines.",
+        "tags": [
+          "Audio",
+          "Signal"
+        ],
+        "demoType": "builtin",
+        "demoKey": "diar",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "preset",
+        "visualPreset": "diar",
+        "code": "",
+        "icons": []
+      },
+      {
+        "shortTitle": "License Plate Recognition",
+        "color": "violet",
+        "size": "half",
+        "domain": "computer vision · ocr",
+        "headline": "License plate recognition for *live video streams* — detect, segment, read.",
+        "body": "Bounding-box detection plus OCR on a single pipeline.",
+        "tags": [
+          "CV",
+          "OCR"
+        ],
+        "demoType": "builtin",
+        "demoKey": "plate",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "preset",
+        "visualPreset": "plate",
+        "code": "",
+        "icons": []
+      },
+      {
+        "shortTitle": "Code Generation NLP",
+        "color": "amber",
+        "size": "full",
+        "domain": "nlp · code generation",
+        "headline": "Natural-language-to-code: *describe what you want,* get executable Python back.",
+        "body": "A research-grade NLP system that grew out of published papers in deep learning for code understanding.",
+        "tags": [
+          "NLP",
+          "TensorFlow",
+          "Research"
+        ],
+        "demoType": "builtin",
+        "demoKey": "codegen",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "code",
+        "visualPreset": "codegen",
+        "code": "# tiny llm autocomplete\ndef predict(prompt, model):\n    tokens = tokenize(prompt)\n    return model.generate(tokens)",
+        "icons": []
+      },
+      {
+        "shortTitle": "Voice Activity Detection",
+        "color": "azure",
+        "size": "half",
+        "domain": "audio · dsp",
+        "headline": "Voice activity detection that segments *speech from silence* in real time.",
+        "body": "A lightweight model that runs on edge devices with minimal latency.",
+        "tags": [
+          "Audio",
+          "DSP"
+        ],
+        "demoType": "builtin",
+        "demoKey": "vad",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "preset",
+        "visualPreset": "vad",
+        "code": "",
+        "icons": []
+      },
+      {
+        "shortTitle": "MLOps Pipeline",
+        "color": "teal",
+        "size": "half",
+        "domain": "mlops · cloud",
+        "headline": "CI/CD for ML on AWS — *notebook to production* with monitoring built in.",
+        "body": "End-to-end pipelines from data ingest through canary deploy with rollback.",
+        "tags": [
+          "Docker",
+          "AWS",
+          "CI/CD"
+        ],
+        "demoType": "builtin",
+        "demoKey": "mlops",
+        "demoUrl": "",
+        "demoLabel": "See live demo",
+        "demoSpace": "",
+        "demoTask": "object-detection",
+        "demoModel": "",
+        "demoDtype": "q8",
+        "demoSample": "",
+        "demoFallback": "none",
+        "visualType": "icons",
+        "visualPreset": "mlops",
+        "code": "",
+        "icons": [
+          "fa-solid fa-database",
+          "fa-solid fa-gears",
+          "fa-solid fa-flask",
+          "fa-brands fa-docker",
+          "fa-solid fa-rocket"
+        ]
+      }
+    ]
+  },
+  "skills": {
+    "eyebrow": "stack",
+    "title": "The *toolkit* behind the work",
+    "file": "model_card.yaml",
+    "version": "v5 · prod",
+    "domains": [
+      {
+        "label": "computer vision",
+        "color": "mint"
+      },
+      {
+        "label": "audio & signal",
+        "color": "amber"
+      },
+      {
+        "label": "nlp",
+        "color": "coral"
+      },
+      {
+        "label": "mlops",
+        "color": "azure"
+      }
+    ],
+    "rows": [
+      {
+        "key": "languages",
+        "core": [
+          "Python"
+        ],
+        "other": [
+          "C++",
+          "JavaScript",
+          "SQL",
+          "Bash"
+        ]
+      },
+      {
+        "key": "frameworks",
+        "core": [
+          "PyTorch",
+          "TensorFlow"
+        ],
+        "other": [
+          "Keras",
+          "OpenCV",
+          "scikit-learn",
+          "NumPy",
+          "Pandas",
+          "Librosa"
+        ]
+      },
+      {
+        "key": "infra",
+        "core": [
+          "AWS",
+          "GCP"
+        ],
+        "other": [
+          "Docker",
+          "Kubernetes",
+          "Azure",
+          "CI/CD"
+        ]
+      },
+      {
+        "key": "tooling",
+        "core": [],
+        "other": [
+          "Git",
+          "MLflow",
+          "CUDA",
+          "Jupyter",
+          "Linux",
+          "MySQL"
+        ]
+      }
+    ],
+    "status": "5+ years · production scale · open to opportunities"
+  },
+  "contact": {
+    "eyebrow": "connect",
+    "title": "Got a hard ML problem? *Let's talk.*",
+    "terminalTitle": "~/anubhav — zsh",
+    "whoami": "anubhav.tiwari · senior_mle",
+    "pairs": [
+      {
+        "key": "name",
+        "value": "Anubhav Tiwari"
+      },
+      {
+        "key": "role",
+        "value": "Senior Machine Learning Engineer"
+      },
+      {
+        "key": "location",
+        "value": "Bangalore, India"
+      },
+      {
+        "key": "email",
+        "value": "abt.exp@gmail.com"
+      },
+      {
+        "key": "github",
+        "value": "github.com/abtExp"
+      },
+      {
+        "key": "linkedin",
+        "value": "linkedin.com/in/abtExp"
+      },
+      {
+        "key": "twitter",
+        "value": "@overfitowl"
+      }
+    ],
+    "echo": "let's build something",
+    "channels": [
+      {
+        "label": "email",
+        "value": "abt.exp@gmail.com",
+        "url": "mailto:abt.exp@gmail.com",
+        "icon": "fa-solid fa-envelope",
+        "color": "mint"
+      },
+      {
+        "label": "github",
+        "value": "github.com/abtExp",
+        "url": "https://github.com/abtExp",
+        "icon": "fa-brands fa-github",
+        "color": "violet"
+      },
+      {
+        "label": "linkedin",
+        "value": "linkedin.com/in/abtExp",
+        "url": "https://www.linkedin.com/in/abtExp",
+        "icon": "fa-brands fa-linkedin-in",
+        "color": "azure"
+      },
+      {
+        "label": "x · twitter",
+        "value": "@overfitowl",
+        "url": "https://x.com/overfitowl",
+        "icon": "fa-brands fa-x-twitter",
+        "color": "coral"
+      }
+    ]
+  },
+  "ticker": {
+    "items": [
+      {
+        "tag": "INFO",
+        "msg": "model.predict() · latency 12ms"
+      },
+      {
+        "tag": "TRAIN",
+        "msg": "epoch 47/100 · loss 0.0234"
+      },
+      {
+        "tag": "METRIC",
+        "msg": "PR-AUC 0.94 · F1 0.91"
+      },
+      {
+        "tag": "DEPLOY",
+        "msg": "rolled out v2.3.1 to prod-east"
+      },
+      {
+        "tag": "CV",
+        "msg": "crowd-density · mAP 0.87"
+      },
+      {
+        "tag": "AUDIO",
+        "msg": "vad · precision 0.96 recall 0.93"
+      },
+      {
+        "tag": "NLP",
+        "msg": "tokenizer · 32k vocab loaded"
+      },
+      {
+        "tag": "MLOPS",
+        "msg": "pipeline · build #428 passed"
+      },
+      {
+        "tag": "GPU",
+        "msg": "a100 · util 87% · mem 68GB"
+      },
+      {
+        "tag": "INFER",
+        "msg": "batch=32 · throughput 240/s"
+      },
+      {
+        "tag": "OK",
+        "msg": "monitoring drift · within bounds"
+      },
+      {
+        "tag": "COMMIT",
+        "msg": "main · feat: improve fp-rate"
+      }
+    ]
+  },
+  "footer": {
+    "signoff": "/* signing off */",
+    "quote": "It's all about *experience*",
+    "copyright": "© 2026 anubhav tiwari",
+    "madeIn": "india"
+  }
+}

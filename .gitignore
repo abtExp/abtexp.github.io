@@ -1,1 +1,4 @@
 .history
+admin/.backups/
+node_modules/
+admin/.uploads/
